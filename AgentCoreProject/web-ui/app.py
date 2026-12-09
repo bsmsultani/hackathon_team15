@@ -554,6 +554,58 @@ def card_html(payload: dict, lang: str) -> str:
     return card_generic(kind, data, lang)
 
 
+FIRST_NAMES = {"PAT-01": ("Aisha", "عائشة", "f"), "PAT-02": ("David", "ديفيد", "m"), "PAT-03": ("Omar", "عمر", "m")}
+
+# What the companion is doing right now, in the patient's words (driven by the live tool events).
+STATUS = {
+    "get_my_profile": ("Looking at your health file…", "أراجع ملفك الصحي…"),
+    "triage_symptoms": ("Checking the medical guidance for what you described…", "أراجع الإرشادات الطبية المتعلقة بأعراضك…"),
+    "check_medications": ("Checking your medicines together…", "أتحقق من أدويتك معاً…"),
+    "find_specialists": ("Finding doctors your insurance covers…", "أبحث عن أطباء يغطيهم تأمينك…"),
+    "book_appointment": ("Booking your appointment…", "أحجز موعدك…"),
+    "prepare_visit_summary": ("Writing a summary for your doctor…", "أكتب ملخصاً لطبيبك…"),
+    "schedule_reminder": ("Setting your reminder…", "أضبط تذكيرك…"),
+    "guardrail_output": ("Double-checking my answer is safe…", "أتأكد من أن إجابتي آمنة…"),
+    "safety_reviewer": ("Double-checking my answer is safe…", "أتأكد من أن إجابتي آمنة…"),
+}
+STATUS_DEFAULT = ("Reading your message carefully…", "أقرأ رسالتك بعناية…")
+
+
+def welcome_text(lang: str) -> str:
+    en, ar, gender = FIRST_NAMES.get(st.session_state.get("patient_id"), ("", "", "m"))
+    if lang == "ar":
+        tell = "أخبريني بما تشعرين به بكلماتكِ" if gender == "f" else "أخبرني بما تشعر به بكلماتك"
+        hello = f"مرحباً {ar}،" if ar else "مرحباً،"
+        return f"{hello} أنا رفيق الصحة وأنا هنا من أجلك. {tell}، وسأستمع أولاً ثم نجد معاً الرعاية المناسبة."
+    hello = f"Hi {en}," if en else "Hi,"
+    return f"{hello} I'm your Health Companion and I'm here for you. Tell me what's going on in your own words. I'll listen first, then we'll find the right care together."
+
+
+def status_html(events: list, lang: str) -> str:
+    """Typing indicator plus a plain-language line about the step that is running now."""
+    name = ""
+    for e in reversed(events):
+        if e.get("type") == "tool_start":
+            name = str((e.get("payload") or {}).get("tool", ""))
+            break
+        if e.get("type") in ("user_message", "done"):
+            break
+    en, ar = STATUS.get(name, STATUS_DEFAULT)
+    return (
+        f'<div class="hc-row hc-row-bot" dir="{dir_of(lang)}" role="status" aria-live="polite">'
+        f'<div class="hc-bubble hc-bot hc-typing"><span class="hc-dots"><i></i><i></i><i></i></span>'
+        f'<span class="hc-status" dir="auto">{esc(ar if lang == "ar" else en)}</span></div></div>'
+    )
+
+
+# Patient view shows the essentials; these cards fold into one tappable line (open by default in Dev view).
+FOLD = {
+    "profile": ("I've read your health file", "اطّلعتُ على ملفك الصحي"),
+    "summary": ("Your visit summary is ready", "ملخص زيارتك جاهز"),
+    "doctor_summary": ("Summary for your doctor is ready", "ملخص الطبيب جاهز"),
+}
+
+
 def bubble(role: str, text, lang: str) -> str:
     who = tr("you", lang) if role == "user" else tr("bot", lang)
     return (
@@ -572,7 +624,12 @@ def journey_html(ev: dict, lang: str):
         text = p.get("text", "")
         return bubble("bot", text, lang) if str(text).strip() else None
     if etype == "card":
-        return card_html(p, lang)
+        html = card_html(p, lang)
+        fold = FOLD.get(p.get("kind"))
+        if fold and html and not st.session_state.get("dev_trace"):
+            return (f'<details class="hc-fold" dir="{dir_of(lang)}"><summary><span class="hc-fold-tick">✓</span> '
+                    f'{esc(fold[1] if lang == "ar" else fold[0])}</summary>{html}</details>')
+        return html
     if etype == "error":
         return (
             f'<div class="hc-error" role="alert" dir="{dir_of(lang)}"><b>{esc(tr("error", lang))}</b> · '
@@ -817,6 +874,31 @@ a.hc-998 { border-radius: var(--r-md); border-width: 2px; }
 .hc-bot { border: 1px solid var(--line); box-shadow: var(--sh-1); border-end-start-radius: 4px; }
 .hc-who { font-size: .66rem; font-weight: 650; letter-spacing: .04em; opacity: .7; }
 .hc-working { color: var(--brand); font-weight: 600; }
+
+/* Feeling: a companion with a face, a calm voice and visible care */
+.hc-row { align-items: flex-end; gap: 8px; margin: 10px 0; }
+.hc-row-bot::before { content: "♥"; flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(145deg, #12897B, #0B6E63); color: #FFFFFF; font-size: .8rem; box-shadow: 0 2px 6px rgba(11,110,99,.35); }
+.hc-bubble { border-radius: 18px; padding: 11px 16px; font-size: 1.02rem; line-height: 1.6; }
+.hc-bot { background: #FFFFFF; border: 1px solid #E6EEEC; box-shadow: 0 1px 2px rgba(11,31,29,.04), 0 8px 20px -14px rgba(11,31,29,.25); border-end-start-radius: 6px; }
+.hc-user { background: linear-gradient(145deg, #0E7D70, #0B6E63); border-end-end-radius: 6px; box-shadow: 0 6px 16px -10px rgba(11,110,99,.7); }
+.hc-bot .hc-who { color: var(--brand); opacity: 1; }
+.hc-typing { display: inline-flex; align-items: center; gap: 10px; color: var(--ink-2); font-size: .92rem; }
+.hc-dots { display: inline-flex; gap: 4px; }
+.hc-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); opacity: .35; animation: hc-bounce 1.1s var(--ease) infinite; }
+.hc-dots i:nth-child(2) { animation-delay: .15s; } .hc-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes hc-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .35; } 30% { transform: translateY(-4px); opacity: 1; } }
+details.hc-fold { margin: 8px 0 8px 38px; } details.hc-fold[dir="rtl"] { margin: 8px 38px 8px 0; }
+details.hc-fold > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px;
+  border-radius: 999px; background: var(--brand-soft); color: var(--brand-strong); font-size: .86rem; font-weight: 600;
+  transition: background-color .16s var(--ease); }
+details.hc-fold > summary::-webkit-details-marker { display: none; }
+details.hc-fold > summary::after { content: "›"; font-size: 1rem; opacity: .6; transition: transform .2s var(--ease); }
+details.hc-fold[open] > summary::after { transform: rotate(90deg); }
+details.hc-fold > summary:hover { background: #D9ECE8; }
+.hc-fold-tick { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--brand); color: #FFFFFF; font-size: .66rem; }
+.hc-card, .hc-hint { margin-inline-start: 38px; }
+details.hc-fold .hc-card { margin-inline-start: 0; }
 
 /* Buttons */
 .stButton button { border-radius: var(--r-sm) !important; font-weight: 600; min-height: 2.25rem;
@@ -1610,7 +1692,7 @@ def queue(**kwargs) -> None:
 def render_journey(target, events: list, lang: str, interactive: bool, ghost: str = None, busy: bool = False) -> None:
     with target.container():
         if not events and not ghost:
-            st.markdown(bubble("bot", tr("welcome", lang), lang), unsafe_allow_html=True)
+            st.markdown(bubble("bot", welcome_text(lang), lang), unsafe_allow_html=True)
         opt_idx = latest_options_index(events) if interactive else None
         locked = options_locked(events, opt_idx) if interactive else True
         approved = {str((e.get("payload") or {}).get("option_id")) for e in events if e.get("type") == "approval_recorded"}
@@ -1642,8 +1724,8 @@ def render_journey(target, events: list, lang: str, interactive: bool, ghost: st
                 st.markdown(h, unsafe_allow_html=True)
         if ghost:
             st.markdown(bubble("user", ghost, lang).replace("hc-bubble ", "hc-bubble hc-ghost ", 1), unsafe_allow_html=True)
-        if busy:
-            st.markdown(f'<div class="hc-working" dir="{dir_of(lang)}" role="status">{esc(tr("working", lang))}</div>', unsafe_allow_html=True)
+        if busy and not (events and events[-1].get("_typing")):
+            st.markdown(status_html(events, lang), unsafe_allow_html=True)
 
 
 def render_trace(target, events: list, busy: bool) -> None:
@@ -1742,6 +1824,23 @@ def run_turn(config: dict, pending: dict, lang: str, header_ph, journey_ph, trac
     try:
         for ev in stream:
             ev["_rx"] = time.time()
+            if ev.get("type") == "assistant_message" and not ev.get("_plain") and isinstance(ev.get("payload"), dict):
+                full = str(ev["payload"].get("text", ""))
+                words = full.split(" ")
+                step = max(1, len(words) // 45)  # at most ~45 redraws, so long replies still finish in about 1.5 s
+                ev["_typing"] = True
+                events.append(ev)
+                frames = max(1, len(words) // step)
+                pause = min(0.09, max(0.03, 1.4 / frames))  # short replies type slower, so the motion is always visible
+                for k in range(step, len(words), step):
+                    ev["payload"] = dict(ev["payload"], text=" ".join(words[:k]) + " ▍")
+                    render_journey(journey_ph, events, lang, interactive=False, ghost=None, busy=True)
+                    time.sleep(pause)
+                ev["payload"] = dict(ev["payload"], text=full)
+                ev.pop("_typing", None)
+                render_journey(journey_ph, events, lang, interactive=False, ghost=None, busy=True)
+                render_trace(trace_ph, events, busy=True)
+                continue
             add_event(events, ev, start_index)
             if ev.get("type") == "user_message":
                 got_user = True
