@@ -67,7 +67,7 @@ AWS_PROFILE=workshop .venv/bin/python -m streamlit run AgentCoreProject/web-ui/a
 AWS_PROFILE=workshop AWS_REGION=us-west-2 .venv/bin/python scripts/eval_reviewer.py   # second-model reviewer evaluation
 ```
 
-`AgentCoreProject/web-ui/web_config.json` holds the Cognito client id, the runtime ARN (or `local_url` for the local agent) and the map from demo sign-in emails to the three synthetic patients. It is not committed.
+`AgentCoreProject/web-ui/web_config.json` holds the Cognito client id, the runtime ARN (or `local_url` for the local agent) and the map from demo sign-in emails to the three synthetic patients. It is not committed; copy `AgentCoreProject/web-ui/web_config.example.json` to `web_config.json` and fill it in.
 
 ## Repository layout
 

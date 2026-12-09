@@ -1,0 +1,11 @@
+{
+  "client_id": "<Cognito web app client id>",
+  "runtime_arn": "arn:aws:bedrock-agentcore:<region>:<account-id>:runtime/<runtime-id>",
+  "local_url": "",
+  "patients": {
+    "<demo-user-1 email>": "PAT-01",
+    "<demo-user-2 email>": "PAT-02",
+    "<demo-user-3 email>": "PAT-03"
+  },
+  "patient_langs": { "PAT-01": "ar", "PAT-02": "en", "PAT-03": "ar" }
+}
