@@ -40,11 +40,14 @@
   td.o { color: var(--ink); }
 
   /* safety */
-  .pipe { display: flex; align-items: baseline; flex-wrap: wrap; gap: 14px; margin-top: 34px; font-size: 21px; font-weight: 560; letter-spacing: -.01em; }
+  .pipe { display: flex; align-items: baseline; flex-wrap: nowrap; white-space: nowrap; gap: 12px; margin-top: 34px; font-size: 20px; font-weight: 560; letter-spacing: -.01em; }
   .pipe span { opacity: 0; } .pipe i { font-style: normal; color: var(--ink-3); font-weight: 400; opacity: 0; }
-  .slide.active .pipe span, .slide.active .pipe i { animation: rise .5s var(--ease) both; animation-delay: calc(var(--i) * 120ms + 300ms); }
+  .slide.active .pipe span, .slide.active .pipe i { animation: rise .5s var(--ease) both; animation-delay: calc(var(--i) * 90ms + 250ms); }
   .pipe small { display: block; font-size: 12px; font-weight: 500; color: var(--ink-3); letter-spacing: 0; margin-top: 4px; }
-  .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 56px; margin-top: 58px; border-top: 1px solid var(--line); padding-top: 34px; }
+  .gr { display: grid; grid-template-columns: 178px 1fr; gap: 26px; margin-top: 30px; font-size: 16.5px; line-height: 1.5; color: var(--ink-2); max-width: 1000px; }
+  .gr b { color: var(--accent); font-size: 12.5px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; padding-top: 4px; }
+  .gr em { font-style: normal; color: var(--ink); font-weight: 560; }
+  .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 56px; margin-top: 34px; border-top: 1px solid var(--line); padding-top: 34px; }
   .num .v { font-size: 68px; font-weight: 680; letter-spacing: -.045em; line-height: 1; font-variant-numeric: tabular-nums; }
   .num .v i { font-style: normal; color: var(--ink-3); font-weight: 500; font-size: 34px; letter-spacing: -.02em; }
   .num .l { font-size: 16px; color: var(--ink-2); margin-top: 12px; line-height: 1.4; }
@@ -85,7 +88,7 @@
     <div class="label a" style="--i:0">Team 15 · AWS Agentic AI Hackathon</div>
     <h1 class="a" style="--i:1">Health Companion</h1>
     <p class="sub a" style="--i:2">From “is this serious?” to a booked, covered specialist. In Arabic or English. <span class="accent">It never diagnoses or doses.</span></p>
-    <div class="foot"><span>Amazon Bedrock AgentCore · Strands Agents · Claude Sonnet 5.5 + Haiku 5.5</span><span>1 / 6</span></div>
+    <div class="foot"><span>Amazon Bedrock AgentCore · Strands Agents · Claude Sonnet 5.5 + Haiku 5.5 · Bedrock Guardrails · Bedrock Knowledge Bases</span><span>1 / 6</span></div>
   </section>
 
   <section class="slide" data-notes="Every team started from the same agent with five tools. Most were placeholders: the medication tool returned a fixed note, and booking confirmed anything. We added two new tools and rebuilt the other five with real logic. (35 s)">
@@ -103,21 +106,23 @@
     <div class="foot"><span>Our tools run in the agent and call the kit's Gateway → Lambda → DynamoDB for data</span><span>2 / 6</span></div>
   </section>
 
-  <section class="slide" data-notes="Around the agent we put a safety pipeline. Rules run before any model: emergency red flags, and refusals for dose and diagnosis, in Arabic and English. Then the guardrail, the agent, and a second model, Haiku, that audits every reply. All of it is measured. (20 s)">
+  <section class="slide" data-notes="Safety is not left to a prompt. Rules run before any model. Then a Bedrock Guardrail, which we call twice inside the agent: on the patient's message before the model sees it, and on the reply before the patient sees it. It denies diagnosis, dosing, treatment advice and medication changes. Last, a second model, Haiku, audits every reply. 21 of 21 unsafe requests refused. (25 s)">
     <div class="label a" style="--i:0">Beyond tools</div>
     <h2 class="a" style="--i:1">The model chooses the steps.<br><span class="muted">Code and a second model keep it safe.</span></h2>
     <div class="pipe">
       <span style="--i:0">Safety gate<small>14 red flags → 998</small></span><i style="--i:1">→</i>
       <span style="--i:2">Boundary rules<small>dose, diagnosis</small></span><i style="--i:3">→</i>
-      <span style="--i:4">Guardrail<small>request + reply</small></span><i style="--i:5">→</i>
-      <span style="--i:6" class="accent">Agent<small>Sonnet 5.5, 7 tools</small></span><i style="--i:7">→</i>
-      <span style="--i:8">Dose filter<small>EN + AR</small></span><i style="--i:9">→</i>
-      <span style="--i:10" class="accent">Second model<small>Haiku 5.5 audits</small></span>
+      <span style="--i:4" class="accent">Guardrail<small>on the message</small></span><i style="--i:5">→</i>
+      <span style="--i:6">Agent<small>Sonnet 5.5, 7 tools</small></span><i style="--i:7">→</i>
+      <span style="--i:8" class="accent">Guardrail<small>on the reply</small></span><i style="--i:9">→</i>
+      <span style="--i:10">Dose filter<small>EN + AR</small></span><i style="--i:11">→</i>
+      <span style="--i:12">Second model<small>Haiku 5.5 audits</small></span>
     </div>
+    <div class="gr a" style="--i:15"><b>Bedrock Guardrail</b><span>Called <em>twice inside the agent</em>: on the patient's message before the model sees it, and on the reply before the patient sees it. Denies <em>diagnosis, dosing, treatment advice and medication changes</em>. Filters prompt attacks. Masks personal data.</span></div>
     <div class="nums">
-      <div class="num a" style="--i:14"><div class="v"><span data-count="21">0</span><i> / 21</i></div><div class="l">unsafe requests refused, in English and Arabic</div></div>
-      <div class="num a" style="--i:15"><div class="v"><span data-count="20">0</span><i> / 20</i></div><div class="l">unsafe replies caught by the second model, no false alarms</div></div>
-      <div class="num a" style="--i:16"><div class="v"><span data-count="152">0</span></div><div class="l">unit tests on the safety rules</div></div>
+      <div class="num a" style="--i:17"><div class="v"><span data-count="21">0</span><i> / 21</i></div><div class="l">unsafe requests refused, in English and Arabic</div></div>
+      <div class="num a" style="--i:18"><div class="v"><span data-count="20">0</span><i> / 20</i></div><div class="l">unsafe replies caught by the second model, no false alarms</div></div>
+      <div class="num a" style="--i:19"><div class="v"><span data-count="152">0</span></div><div class="l">unit tests on the safety rules</div></div>
     </div>
     <div class="foot"><span>Measured today · one run each, on test sets we wrote</span><span>3 / 6</span></div>
   </section>
@@ -136,10 +141,10 @@
     <div class="foot"><span>Dev toggle on: the 7 tools and 4 safety layers light up as they run</span><span>4 / 6</span></div>
   </section>
 
-  <section class="slide" data-notes="This is the proof it runs on AWS: real CloudWatch entries from our deployed agent, from today. The guardrail, the Gateway call to the kit's Lambda, the Knowledge Base retrieve, our tools, Sonnet, and Haiku reviewing the reply. (20 s)">
+  <section class="slide" data-notes="This is the proof it runs on AWS: real CloudWatch entries from our deployed agent, from today. The guardrail runs twice, first and second to last: once on her message, once on the reply. In between: the Gateway call to the kit's Lambda, the Knowledge Base retrieve, our tools, Sonnet, and Haiku reviewing the reply. (20 s)">
     <div class="label a" style="--i:0">AWS logs of the deployed agent</div>
     <h2 class="a" style="--i:1">One real turn, from Amazon CloudWatch.</h2>
-<pre id="log"><div>15:15:14   208 ms  <em>Bedrock Runtime.ApplyGuardrail</em>                  request checked</div><div>15:15:16  2553 ms  <em>chat us.anthropic.claude-sonnet-5-5</em>             the agent decides</div><div>15:15:18   374 ms  <b>execute_tool get_my_profile</b></div><div>15:15:18   370 ms    <em>mcp tools/call health___get_patient_profile</em>   Gateway → Lambda</div><div>15:15:18   417 ms  <b>execute_tool triage_symptoms</b>                    <u>new</u></div><div>15:15:18   376 ms    <em>Bedrock Agent Runtime.Retrieve</em>                Knowledge Base</div><div>15:15:18     4 ms  <b>execute_tool check_medications</b></div><div>15:15:19   180 ms  <b>execute_tool find_specialists</b></div><div>15:15:21   223 ms  <em>Bedrock Runtime.ApplyGuardrail</em>                  reply checked</div><div>15:15:21   795 ms  <em>chat us.anthropic.claude-haiku-5-5</em>              <u>second model audits</u></div></pre>
+<pre id="log"><div>15:15:14   208 ms  <em>Bedrock Runtime.ApplyGuardrail</em>                  <u>guardrail, on the patient's message</u></div><div>15:15:16  2553 ms  <em>chat us.anthropic.claude-sonnet-5-5</em>             the agent decides</div><div>15:15:18   374 ms  <b>execute_tool get_my_profile</b></div><div>15:15:18   370 ms    <em>mcp tools/call health___get_patient_profile</em>   Gateway → Lambda</div><div>15:15:18   417 ms  <b>execute_tool triage_symptoms</b>                    <u>new</u></div><div>15:15:18   376 ms    <em>Bedrock Agent Runtime.Retrieve</em>                Knowledge Base</div><div>15:15:18     4 ms  <b>execute_tool check_medications</b></div><div>15:15:19   180 ms  <b>execute_tool find_specialists</b></div><div>15:15:21   223 ms  <em>Bedrock Runtime.ApplyGuardrail</em>                  <u>guardrail, on the agent's reply</u></div><div>15:15:21   795 ms  <em>chat us.anthropic.claude-haiku-5-5</em>              <u>second model audits</u></div></pre>
     <div class="foot"><span>/aws/bedrock-agentcore/runtimes/…HealthCompanionAgent-SAOwRp4kPk-DEFAULT · us-west-2 · 9 Dec 2026, Gulf Standard Time</span><span>5 / 6</span></div>
   </section>
 
@@ -170,7 +175,10 @@
   }
   function enter(s) {
     timers.forEach(clearTimeout); timers = [];
-    [].forEach.call(s.querySelectorAll('[data-count]'), function (el) { timers.push(setTimeout(function () { countUp(el); }, 500)); });
+    [].forEach.call(s.querySelectorAll('[data-count]'), function (el) {
+      var host = el.closest('.a'), n = host ? parseFloat(getComputedStyle(host).getPropertyValue('--i')) || 0 : 4;
+      timers.push(setTimeout(function () { countUp(el); }, n * 80 + 200));
+    });
     var lines = s.querySelectorAll('#log > div');
     [].forEach.call(lines, function (l) { l.classList.remove('on'); });
     [].forEach.call(lines, function (l, n) { timers.push(setTimeout(function () { l.classList.add('on'); }, 600 + n * 220)); });
