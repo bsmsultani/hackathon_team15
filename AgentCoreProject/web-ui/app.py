@@ -52,7 +52,7 @@ from botocore.config import Config as BotoConfig
 MOCK = os.environ.get("HC_MOCK", "").strip() == "1"
 GST = timezone(timedelta(hours=4))
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
-PANEL_HEIGHT = int(os.environ.get("HC_PANEL_HEIGHT", "640"))
+PANEL_HEIGHT = int(os.environ.get("HC_PANEL_HEIGHT", "600"))
 DEFAULT_PATIENT_LANGS = {"PAT-01": "ar", "PAT-02": "en", "PAT-03": "ar"}
 APP_NAME = "Health Companion | رفيق الصحة"
 
@@ -680,37 +680,227 @@ def trace_stats(events: list, busy: bool):
     return len(starts), agent_n, rule_n, elapsed
 
 
+TOOL_CHIPS = ["get_my_profile", "triage_symptoms", "check_medications", "find_specialists",
+              "book_appointment", "prepare_visit_summary", "schedule_reminder"]
+TOOL_SHORT = {"get_my_profile": "profile", "triage_symptoms": "triage", "check_medications": "medicines",
+              "find_specialists": "specialists", "book_appointment": "booking",
+              "prepare_visit_summary": "summary", "schedule_reminder": "reminder"}
+LAYER_CHIPS = [("Safety gate", ("safety_gate",)), ("Boundary rules", ("boundary_rules", "boundary.classify")),
+               ("Bedrock Guardrail", ("guardrail_input", "guardrail_output")), ("2nd-model reviewer", ("safety_reviewer",))]
+
+
+def capability_html(events: list) -> str:
+    """Which of the agent's tools and safety layers have run in this session (lit = seen in the trace)."""
+    calls: dict = {}
+    for e in events:
+        if e.get("type") == "tool_start":
+            name = str((e.get("payload") or {}).get("tool", ""))
+            calls[name] = calls.get(name, 0) + 1
+    tools = "".join(
+        f'<span class="hc-chip {"hc-chip-agent" if calls.get(t) else ""}" title="{esc(t)}">{esc(TOOL_SHORT.get(t, t))}'
+        f'{" ×" + str(calls[t]) if calls.get(t, 0) > 1 else ""}</span>'
+        for t in TOOL_CHIPS
+    )
+    layers = "".join(
+        f'<span class="hc-chip {"hc-chip-rule" if any(calls.get(n) for n in names) else ""}">{esc(label)}</span>'
+        for label, names in LAYER_CHIPS
+    )
+    used = sum(1 for t in TOOL_CHIPS if calls.get(t))
+    return (
+        f'<div class="hc-caps" dir="ltr" lang="en"><div class="hc-caps-row"><span class="hc-caps-l">Agent tools {used}/7</span>{tools}</div>'
+        f'<div class="hc-caps-row"><span class="hc-caps-l">Safety layers</span>{layers}</div></div>'
+    )
+
+
 def trace_html(events: list, busy: bool) -> str:
     n, agent_n, rule_n, elapsed = trace_stats(events, busy)
+    model_n = sum(1 for e in events if e.get("type") == "tool_start"
+                  and str((e.get("payload") or {}).get("kind", "")).lower() == "model")
     status = '<span class="hc-live">● LIVE</span>' if busy else '<span class="hc-idle">IDLE</span>'
     counter = (
         f'<div class="hc-counter" dir="ltr" lang="en" aria-live="polite">'
-        f"<span>Tool calls: <b>{n}</b> · Elapsed: <b>{elapsed:.1f} s</b></span>"
-        f'<span class="hc-counter-sub">AGENT {agent_n} · RULE {rule_n} · {status}</span></div>'
+        f"<span>Steps: <b>{n}</b> · Elapsed: <b>{elapsed:.1f} s</b></span>"
+        f'<span class="hc-counter-sub">AGENT {agent_n} · RULE {rule_n} · 2ND MODEL {model_n} · {status}</span></div>'
+        + capability_html(events)
     )
     rows = "".join(trace_row(e) for e in reversed(events))
     if not rows:
         rows = '<div class="hc-t-row hc-t-dim">No events yet. Send a message to start.</div>'
     return (
-        f'{counter}<div class="hc-trace" dir="ltr" lang="en" role="log" aria-label="Agent trace">{rows}</div>'
+        f'<div class="hc-right">{counter}'
+        f'<div class="hc-trace" dir="ltr" lang="en" role="log" aria-label="Agent trace" tabindex="0">{rows}</div></div>'
     )
 
 
 # ---------------------------------------------------------------------------
 # CSS
 # ---------------------------------------------------------------------------
+DESIGN_CSS = r"""
+/* ===== Design system (tokens + refinements). Later rules override the base styles above. ===== */
+:root {
+  --ink: #0B1F1D; --ink-2: #3F5553; --ink-3: #6B807D; --line: #E2EAE8; --surface: #FFFFFF; --canvas: #F5F8F7;
+  --brand: #0B6E63; --brand-strong: #084F47; --brand-soft: #E8F3F1; --night: #0C1B1A;
+  --amber: #8A5300; --amber-soft: #FFF6E5; --danger: #B3261E; --violet: #4B3BB3;
+  --r-sm: 8px; --r-md: 12px;
+  --sh-1: 0 1px 2px rgba(11,31,29,.06);
+  --sh-2: 0 1px 2px rgba(11,31,29,.05), 0 10px 24px -14px rgba(11,31,29,.22);
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", "SF Arabic", "Geeza Pro", "Noto Sans Arabic", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+.stApp, .stApp p, .stApp li, .stApp label, .stApp button, .stApp input, .stApp textarea, .stApp h1, .stApp h2, .stApp h3,
+.stApp dt, .stApp dd, .stApp blockquote, .hc-card, .hc-bubble, .hc-header, .hc-notice { font-family: var(--font) !important; }
+.stApp { background: var(--canvas); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.block-container { padding-top: 14px; padding-bottom: 8px !important; max-width: 1480px; }
+[data-testid="stBottom"], [data-testid="stBottom"] > div, [data-testid="stBottomBlockContainer"] { background: var(--canvas) !important; }
+[data-testid="stBottomBlockContainer"] { padding-top: 8px !important; padding-bottom: 18px !important; max-width: 1480px; }
+[data-testid="stChatInput"] { border-radius: var(--r-md) !important; border: 1px solid var(--line) !important; background: var(--surface) !important;
+  box-shadow: var(--sh-1); transition: border-color .16s var(--ease), box-shadow .16s var(--ease); }
+[data-testid="stChatInput"]:focus-within { border-color: var(--brand) !important; box-shadow: 0 0 0 3px rgba(11,110,99,.16); }
+[data-testid="stChatInput"] textarea { background: transparent !important; font-size: .95rem; }
+:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--brand) !important; outline-offset: 2px !important; }
+section[data-testid="stSidebar"] :focus-visible { outline-color: #7CE0C6 !important; }
+::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: rgba(11,31,29,.18); border-radius: 8px; }
+.hc-trace::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); }
+
+/* Header + notice */
+.hc-header { background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: var(--sh-1);
+  border-radius: var(--r-md); padding: 10px 18px; }
+.hc-title { font-size: 1.1rem; font-weight: 650; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
+.hc-title::before { content: ""; width: 12px; height: 12px; border-radius: 4px; background: var(--brand); flex: none; }
+.hc-pt { font-size: .82rem; color: var(--ink-3); line-height: 1.35; }
+.hc-pt b { font-size: .95rem; color: var(--ink); font-weight: 650; }
+.hc-notice { background: var(--amber-soft); color: var(--amber); border: 0; border-radius: var(--r-sm); padding: 6px 14px;
+  margin: 8px 0 10px; font-weight: 500; font-size: .78rem; }
+.hc-panel-title { font-size: .68rem; font-weight: 650; letter-spacing: .09em; color: var(--ink-3); margin: 0 0 6px; }
+
+/* Cards */
+.hc-card { border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--sh-2); padding: 16px 18px; margin: 10px 0; }
+.hc-card h3 { font-size: 1rem; font-weight: 650; color: var(--ink); letter-spacing: -.005em; }
+.hc-label { font-weight: 600; color: var(--ink-2); } .hc-muted { color: var(--ink-3); } .hc-sub { color: var(--ink); font-weight: 650; }
+.hc-big-name { font-size: 1.2rem; font-weight: 700; letter-spacing: -.01em; }
+.hc-level { font-size: 1.35rem; font-weight: 800; border-radius: var(--r-sm); padding: 4px 14px; letter-spacing: .03em; }
+.hc-URGENT { background: #FFC233; color: #2B1D00; border: 0; }
+.hc-window { font-size: 1.05rem; font-weight: 650; }
+.hc-border-EMERGENCY, .hc-border-URGENT, .hc-border-ROUTINE, .hc-booking, .hc-refusal, .hc-reminder, .hc-impact {
+  border: 1px solid var(--line); border-inline-start-width: 3px; background: var(--surface); }
+.hc-border-EMERGENCY { border-inline-start-color: var(--danger); } .hc-border-URGENT { border-inline-start-color: #E09A00; }
+.hc-border-ROUTINE { border-inline-start-color: #1B5E20; } .hc-booking { border-inline-start-color: var(--brand); }
+.hc-refusal, .hc-reminder { border-inline-start-color: var(--violet); } .hc-refusal h3 { color: var(--violet); }
+.hc-refusal-body { font-size: 1rem; font-weight: 500; }
+.hc-impact { border-inline-start-color: var(--brand); } .hc-impact h3 { font-size: 1.05rem; }
+blockquote.hc-quote { border-left: 3px solid var(--brand); background: var(--brand-soft); border-radius: var(--r-sm); padding: 8px 14px; font-size: .92rem; }
+.hc-src { font-size: .74rem; color: var(--ink-3); }
+.hc-badge { font-size: .72rem; font-weight: 650; padding: 2px 10px; }
+.hc-in { background: #E7F5EC; color: #0B5A2B; border: 1px solid #B9DFC7; } .hc-out { border-width: 1px; } .hc-sim { background: #EFEDFB; color: var(--violet); border: 1px solid #D3CDF3; }
+.hc-caution { background: #FFF0CC; color: #6B4700; border: 1px solid #F0D38A; }
+.hc-warn-item { border-inline-start: 3px solid #E09A00; background: #FFFBF2; border-radius: var(--r-sm); }
+.hc-warn-head { font-size: 1rem; font-weight: 650; }
+.hc-option { border: 1px solid var(--line); transition: border-color .16s var(--ease), box-shadow .16s var(--ease), transform .16s var(--ease); }
+.hc-option:hover { border-color: var(--brand); box-shadow: 0 1px 2px rgba(11,31,29,.05), 0 14px 28px -16px rgba(11,110,99,.45); transform: translateY(-1px); }
+.hc-opt-n { background: var(--ink); width: 1.6em; height: 1.6em; font-size: .85rem; font-weight: 700; }
+.hc-doc { font-size: 1.1rem; font-weight: 650; } .hc-slot { font-size: 1.05rem; font-weight: 700; color: var(--brand-strong); }
+.hc-tile { background: var(--canvas); border-radius: 10px; } .hc-tile-main { background: var(--night); }
+.hc-tile-v { font-size: 1.5rem; font-weight: 750; letter-spacing: -.02em; } .hc-tile-main .hc-tile-v { font-size: 2rem; }
+.hc-tile-l { font-size: .72rem; font-weight: 600; opacity: .9; }
+.hc-today { background: var(--canvas); border-radius: 10px; color: var(--ink-2); }
+.hc-withhc { background: var(--brand-soft); border: 1px solid #BFDCD7; border-radius: 10px; font-weight: 600; }
+.hc-emergency { border: 0; border-radius: var(--r-md); background: var(--danger); box-shadow: 0 18px 36px -18px rgba(179,38,30,.6); }
+a.hc-998 { border-radius: var(--r-md); border-width: 2px; }
+.hc-hint { background: var(--brand-soft); color: var(--brand-strong); border-radius: var(--r-sm); font-weight: 600; font-size: .9rem; }
+.hc-error { border-width: 1px; border-radius: var(--r-sm); }
+
+/* Conversation */
+.hc-bubble { border-radius: 14px; padding: 9px 14px; font-size: .98rem; max-width: 78%; }
+.hc-user { background: var(--brand); border-end-end-radius: 4px; }
+.hc-bot { border: 1px solid var(--line); box-shadow: var(--sh-1); border-end-start-radius: 4px; }
+.hc-who { font-size: .66rem; font-weight: 650; letter-spacing: .04em; opacity: .7; }
+.hc-working { color: var(--brand); font-weight: 600; }
+
+/* Buttons */
+.stButton button { border-radius: var(--r-sm) !important; font-weight: 600; min-height: 2.25rem;
+  transition: background-color .14s var(--ease), border-color .14s var(--ease), box-shadow .14s var(--ease), transform .08s var(--ease); }
+.stButton button:active { transform: scale(.98); }
+.stButton button:disabled { opacity: .45; }
+.stButton button[kind="primary"], button[data-testid="stBaseButton-primary"] { background: var(--brand) !important; border-color: var(--brand) !important;
+  box-shadow: 0 1px 2px rgba(11,31,29,.12); }
+.stButton button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover { background: var(--brand-strong) !important; border-color: var(--brand-strong) !important; }
+
+/* Sidebar */
+section[data-testid="stSidebar"] { background: var(--night); width: 268px !important; min-width: 268px !important; }
+section[data-testid="stSidebar"] h3 { font-size: .7rem; font-weight: 650; letter-spacing: .1em; color: rgba(255,255,255,.55); }
+section[data-testid="stSidebar"] .stButton button { background: transparent; border: 1px solid rgba(255,255,255,.10); font-weight: 500;
+  font-size: .86rem; min-height: 2rem; padding: 4px 12px; }
+section[data-testid="stSidebar"] .stButton button:hover { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.22); }
+section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { color: rgba(255,255,255,.5); font-size: .76rem; }
+.hc-sb-group { font-size: .64rem; font-weight: 650; letter-spacing: .1em; color: rgba(255,255,255,.45) !important; margin: 12px 0 0; }
+
+/* Right column: counter, capability strip, trace */
+.hc-right { display: flex; flex-direction: column; height: calc(100vh - 272px); min-height: 300px; }
+div[data-testid="stLayoutWrapper"]:has(> .st-key-hcjourney) { height: calc(100vh - 272px) !important; max-height: calc(100vh - 272px) !important;
+  min-height: 300px !important; flex: 0 0 auto !important; }
+.st-key-hcjourney { scroll-behavior: smooth; padding-inline: 2px; }
+.hc-counter { background: var(--night); border-radius: var(--r-md); padding: 10px 14px; font-family: var(--mono); font-size: .95rem; margin-bottom: 8px; flex: none; }
+.hc-counter b { font-size: 1.15rem; } .hc-counter-sub { font-size: .7rem; color: rgba(255,255,255,.62); letter-spacing: .02em; }
+.hc-live { color: #FFC233; animation: hc-pulse 1.1s ease-in-out infinite; } .hc-idle { color: #7CE0A3; }
+@keyframes hc-pulse { 50% { opacity: .35; } }
+.hc-caps { border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 10px; margin-bottom: 8px; box-shadow: var(--sh-1); flex: none; }
+.hc-caps-row { gap: 4px; margin: 2px 0; } .hc-caps-l { flex-basis: 100%; font-size: .62rem; font-weight: 650; letter-spacing: .09em; color: var(--ink-3); }
+.hc-chip { font-family: var(--mono); font-size: .64rem; font-weight: 600; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line);
+  color: #9AACA9; background: transparent; transition: background-color .3s var(--ease), color .3s var(--ease), border-color .3s var(--ease); }
+.hc-chip-agent { background: #E3F2FD; color: #0B4F7A; border-color: #B3D9F2; } .hc-chip-rule { background: #FFF3D1; color: #6B4700; border-color: #F0D38A; }
+.hc-trace { background: var(--night); border-radius: var(--r-md); font-family: var(--mono); font-size: .7rem; line-height: 1.5; padding: 6px 12px;
+  flex: 1 1 auto; height: auto !important; min-height: 0; }
+.hc-t-row { border-bottom: 1px solid rgba(255,255,255,.06); padding: 5px 0; } .hc-t-hl { background: rgba(124,224,198,.07); }
+.hc-t-seq, .hc-t-dim { color: #86A6A1; } .hc-tag { border-radius: 4px; font-size: .6rem; padding: 1px 5px; letter-spacing: .03em; }
+
+/* Sign-in */
+.hc-hero { margin: 34px auto 6px; animation: hc-rise .5s var(--ease) both; }
+.hc-hero h2 { font-size: 1.85rem; font-weight: 700; letter-spacing: -.025em; color: var(--ink); }
+.hc-hero p { font-size: 1rem; color: var(--ink-2); line-height: 1.55; max-width: 620px; margin: 0 auto; }
+.hc-steps { gap: 6px; margin: 18px 0 22px; } .hc-step { border: 0; background: var(--brand-soft); color: var(--brand-strong); font-size: .78rem; font-weight: 600; padding: 4px 12px; }
+.hc-persona { border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--sh-2); padding: 14px 16px; height: 104px; text-align: center;
+  display: flex; flex-direction: column; justify-content: center;
+  animation: hc-rise .55s var(--ease) both; animation-delay: .08s; }
+.hc-cap { text-align: center; color: var(--ink-3); font-size: .78rem; margin: 6px 0 14px; }
+.hc-persona-name { font-size: 1.02rem; font-weight: 650; letter-spacing: -.01em; } .hc-persona-meta { font-size: .82rem; color: var(--ink-3); }
+@keyframes hc-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+[data-testid="stExpander"] details { border: 1px solid var(--line) !important; border-radius: var(--r-md) !important; background: var(--surface); }
+@media (max-width: 1100px) { .hc-tiles { grid-template-columns: 1fr 1fr; } .hc-compare { grid-template-columns: 1fr; } .hc-notice { flex-direction: column; gap: 2px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+"""
+
+
 def inject_css(lang: str) -> None:
     rtl_col = ""
     if lang == "ar":
         rtl_col = """
 div[data-testid="stHorizontalBlock"] > div:first-child { direction: rtl; text-align: right; }
+.st-key-hcjourney { direction: rtl; text-align: right; }
 """
     css = """
 <style>
-html { font-size: 20px; }
-.stApp { background: #F4F8F8; color: #10201F; }
-.block-container { padding-top: 1.2rem; padding-bottom: 6rem; max-width: 100%; }
-section[data-testid="stSidebar"] { font-size: 0.85rem; }
+html { font-size: 16px; }
+.stApp { background: linear-gradient(180deg, #EAF3F2 0, #F6FAF9 320px); color: #10201F; }
+header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"], #MainMenu, footer { display: none !important; }
+.block-container { padding-top: 0.9rem; padding-bottom: 5.5rem; max-width: 1500px; }
+section[data-testid="stSidebar"] { font-size: 0.9rem; background: #0E2E2B; }
+section[data-testid="stSidebar"] * { color: #E3F1EF; }
+section[data-testid="stSidebar"] h3 { color: #FFFFFF; font-size: 1rem; letter-spacing: .08em; text-transform: uppercase; }
+section[data-testid="stSidebar"] .stButton button { background: #16403C; border: 1px solid #2E5E59; color: #E3F1EF; font-weight: 600;
+  text-align: left; justify-content: flex-start; min-height: 2.1rem; }
+section[data-testid="stSidebar"] .stButton button:hover { background: #1F5650; border-color: #7CE0C6; }
+section[data-testid="stSidebar"] .stButton button p { color: #E3F1EF; }
+.hc-sb-group { font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #7CE0C6 !important; margin: 10px 0 2px; }
+.hc-hero { text-align: center; margin: 26px auto 10px; max-width: 760px; }
+.hc-hero h2 { font-size: 1.9rem; font-weight: 800; color: #00453E; margin: 0 0 6px; }
+.hc-hero p { font-size: 1.05rem; color: #2B4544; margin: 0; }
+.hc-steps { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 6px; }
+.hc-step { background: #FFFFFF; border: 1px solid #C9DEDB; border-radius: 999px; padding: 6px 14px; font-size: .9rem; font-weight: 700; color: #00564D; }
+.hc-persona { background: #FFFFFF; border: 1px solid #C9DEDB; border-radius: 16px; padding: 16px 18px 6px; box-shadow: 0 6px 18px rgba(0,60,55,.08); min-height: 92px; }
+.hc-persona-name { font-size: 1.2rem; font-weight: 800; color: #10201F; }
+.hc-persona-meta { color: #4F6664; font-size: .9rem; margin-top: 4px; line-height: 1.45; }
 :focus-visible, button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
   outline: 4px solid #FFB300 !important; outline-offset: 2px !important; }
 .stButton button { font-weight: 700; min-height: 2.2rem; }
@@ -719,16 +909,17 @@ section[data-testid="stSidebar"] { font-size: 0.85rem; }
 .stButton button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover {
   background: #004D40 !important; border-color: #004D40 !important; }
 .hc-header { display: flex; justify-content: space-between; align-items: center; gap: 24px;
-  background: #00564D; color: #FFFFFF; padding: 14px 26px; border-radius: 16px; }
-.hc-title { font-size: 1.9rem; font-weight: 800; letter-spacing: .01em; }
+  background: linear-gradient(120deg, #00453E, #00796B); color: #FFFFFF; padding: 10px 24px; border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0,69,62,.25); }
+.hc-title { font-size: 1.6rem; font-weight: 800; letter-spacing: .01em; }
 .hc-pt { font-size: 1.15rem; text-align: right; line-height: 1.4; }
 .hc-pt b { font-size: 1.3rem; }
 .hc-mock { background: #FFD54F; color: #1A1A1A; padding: 2px 10px; border-radius: 8px; font-weight: 800; font-size: .8rem; margin-inline-start: 10px; }
-.hc-notice { display: flex; justify-content: space-between; gap: 24px; background: #FFF4E0; color: #3D2300;
-  border: 2px solid #8A4B00; border-radius: 12px; padding: 8px 18px; margin: 10px 0 12px; font-weight: 700; font-size: .95rem; }
+.hc-notice { display: flex; justify-content: space-between; gap: 24px; background: #FFF8EA; color: #5A3300;
+  border: 1px solid #E0B565; border-radius: 12px; padding: 6px 16px; margin: 10px 0 12px; font-weight: 600; font-size: .85rem; }
 .hc-notice span { flex: 1; }
-.hc-card { background: #FFFFFF; border: 2px solid #C9DEDB; border-radius: 16px; padding: 14px 20px; margin: 10px 0;
-  box-shadow: 0 2px 4px rgba(0,0,0,.05); line-height: 1.5; }
+.hc-card { background: #FFFFFF; border: 1px solid #D3E5E2; border-radius: 16px; padding: 14px 20px; margin: 10px 0;
+  box-shadow: 0 4px 14px rgba(0,60,55,.07); line-height: 1.5; }
 .hc-card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
 .hc-card h3 { font-size: 1.3rem; margin: 0; padding: 0; color: #00564D; font-weight: 800; }
 .hc-field { margin: 4px 0; }
@@ -818,7 +1009,14 @@ a.hc-998 { font-size: 4.2rem; font-weight: 900; color: #FFFFFF !important; text-
 .hc-live { color: #FFD54F; font-weight: 900; } .hc-idle { color: #CDE7E3; }
 .hc-trace { direction: ltr; text-align: left; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: .74rem; line-height: 1.45; background: #0E1C1B; color: #E6F2F0; border-radius: 12px; padding: 8px 12px;
-  height: calc(__PANEL_H__px - 92px); overflow-y: auto; display: flex; flex-direction: column-reverse; }
+  height: calc(__PANEL_H__px - 196px); overflow-y: auto; display: flex; flex-direction: column-reverse; }
+.hc-caps { background: #FFFFFF; border: 1px solid #D3E5E2; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
+.hc-caps-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 3px 0; }
+.hc-caps-l { font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #2B4544; min-width: 7.2em; }
+.hc-chip { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .66rem; font-weight: 700; padding: 2px 8px;
+  border-radius: 999px; border: 1px dashed #B5CCC8; color: #7A918E; background: #F6FAF9; white-space: nowrap; }
+.hc-chip-agent { background: #4FC3F7; color: #00293B; border: 1px solid #0288D1; }
+.hc-chip-rule { background: #FFD54F; color: #3D2E00; border: 1px solid #C79A00; }
 .hc-t-row { padding: 4px 0; border-bottom: 1px solid #23403D; word-break: break-word; }
 .hc-t-seq { color: #9FC7C1; display: inline-block; min-width: 3.2em; }
 .hc-t-type { color: #FFFFFF; font-weight: 800; }
@@ -833,9 +1031,10 @@ a.hc-998 { font-size: 4.2rem; font-weight: 900; color: #FFFFFF !important; text-
 .hc-tag-agent { background: #4FC3F7; color: #00293B; }
 .hc-tag-rule { background: #FFD54F; color: #3D2E00; }
 .hc-panel-title { font-size: .85rem; font-weight: 800; color: #2B4544; text-transform: uppercase; letter-spacing: .08em; margin: 0 0 4px; }
+__DESIGN__
 __RTL__
 </style>
-""".replace("__PANEL_H__", str(PANEL_HEIGHT)).replace("__RTL__", rtl_col)
+""".replace("__DESIGN__", DESIGN_CSS).replace("__PANEL_H__", str(PANEL_HEIGHT)).replace("__RTL__", rtl_col)
     st.markdown(css, unsafe_allow_html=True)
 
 
@@ -933,8 +1132,76 @@ def complete_new_password(config: dict, new_password: str) -> bool:
     return finish_sign_in(config, resp.get("AuthenticationResult"))
 
 
+PERSONAS = {
+    "PAT-01": ("Aisha Rahman", "عائشة رحمن", "Arabic · hypertension · amlodipine · PlanA",
+               "العربية · ارتفاع ضغط الدم · أملوديبين · PlanA"),
+    "PAT-02": ("David Chen", "ديفيد تشن", "English · type-2 diabetes · metformin · PlanB",
+               "الإنجليزية · السكري من النوع الثاني · ميتفورمين · PlanB"),
+    "PAT-03": ("Omar Haddad", "عمر حداد", "Arabic · no recorded history · PlanA",
+               "العربية · لا يوجد تاريخ مرضي مسجّل · PlanA"),
+}
+HERO = {
+    "en": {"title": "Find the right doctor, safely, in Arabic or English",
+           "sub": "Describe your symptoms. The agent checks urgency against medical guidance, checks your medicines, "
+                  "and books an in-network specialist only after you confirm.",
+           "steps": ["1 · Triage with cited guidance", "2 · Medicine check", "3 · In-network specialist", "4 · You confirm, it books"],
+           "signin_as": "Sign in as {name}",
+           "caption": "Demo patients are synthetic. Each button signs in through Amazon Cognito.", "email": "email"},
+    "ar": {"title": "اعثر على الطبيب المناسب بأمان، بالعربية أو الإنجليزية",
+           "sub": "صِف أعراضك. يتحقق المساعد من درجة الاستعجال وفق الإرشادات الطبية، ويراجع أدويتك، "
+                  "ولا يحجز موعداً مع طبيب مختص ضمن شبكة تأمينك إلا بعد تأكيدك.",
+           "steps": ["1 · تقييم الاستعجال وفق إرشادات موثّقة", "2 · فحص الأدوية", "3 · طبيب مختص ضمن شبكة التأمين", "4 · أنت تؤكّد، ثم يتم الحجز"],
+           "signin_as": "تسجيل الدخول باسم {name}",
+           "caption": "المرضى التجريبيون بيانات اصطناعية. كل زر يسجّل الدخول عبر Amazon Cognito.", "email": "البريد الإلكتروني"},
+}
+
+
+def demo_users() -> dict:
+    """Presenter laptop only: demo_users.local.json (git-ignored) -> {patient_id: email}. Sign-in still goes through Cognito."""
+    path = os.path.join(APP_DIR, "demo_users.local.json")
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    return {"_password": data.get("password", ""), "_emails": [str(e).strip().lower() for e in data.get("users", [])]}
+
+
 def sign_in_form(config: dict, lang: str) -> None:
-    st.subheader(tr("signin", lang))
+    hero = HERO["ar" if lang == "ar" else "en"]
+    direction = "rtl" if lang == "ar" else "ltr"
+    steps = "".join(f'<span class="hc-step">{esc(x)}</span>' for x in hero["steps"])
+    st.markdown(
+        f'<div class="hc-hero" dir="{direction}"><h2>{esc(hero["title"])}</h2><p>{esc(hero["sub"])}</p>'
+        f'<div class="hc-steps">{steps}</div></div>',
+        unsafe_allow_html=True,
+    )
+    demo = demo_users()
+    if demo.get("_password") and "challenge" not in st.session_state:
+        by_pid = {config["patients"].get(e): e for e in demo["_emails"] if config["patients"].get(e)}
+        cols = st.columns(len(PERSONAS), gap="medium")
+        for col, (pid, (name, name_ar, meta, meta_ar)) in zip(cols, PERSONAS.items()):
+            if pid not in by_pid:
+                continue
+            shown, first = (name_ar, name_ar.split()[0]) if lang == "ar" else (name, name.split()[0])
+            col.markdown(
+                f'<div class="hc-persona" dir="{direction}"><div class="hc-persona-name">{esc(shown)}</div>'
+                f'<div class="hc-persona-meta">{esc(meta_ar if lang == "ar" else meta)}</div></div>',
+                unsafe_allow_html=True,
+            )
+            if col.button(hero["signin_as"].format(name=first), key=f"demo-{pid}", type="primary", width="stretch"):
+                if sign_in(config, by_pid[pid], demo["_password"]):
+                    st.rerun()
+        st.markdown(f'<p class="hc-cap" dir="{direction}">{esc(hero["caption"])}</p>', unsafe_allow_html=True)
+        with st.expander(tr("signin", lang) + " · " + hero["email"]):
+            _manual_sign_in(config, lang)
+        return
+    _manual_sign_in(config, lang)
+
+
+def _manual_sign_in(config: dict, lang: str) -> None:
     if "challenge" in st.session_state:
         new_password = st.text_input(tr("new_password", lang), type="password")
         if st.button(tr("set_password", lang)) and new_password:
@@ -1395,10 +1662,12 @@ def render_header(target, lang: str, patient_id: str, events: list) -> None:
 
 
 def scroll_box(column):
-    try:
-        return column.container(height=PANEL_HEIGHT, border=False, autoscroll=True)
-    except TypeError:  # older Streamlit without autoscroll
-        return column.container(height=PANEL_HEIGHT, border=False)
+    for extra in ({"autoscroll": True, "key": "hcjourney"}, {"key": "hcjourney"}, {}):
+        try:
+            return column.container(height=PANEL_HEIGHT, border=False, **extra)
+        except TypeError:  # older Streamlit without autoscroll / key
+            continue
+    return column.container()
 
 
 # ---------------------------------------------------------------------------
@@ -1497,30 +1766,44 @@ def presenter_panel(lang: str, signed_in: bool, endpoint: str = "") -> None:
     scenarios = [
         ("Aisha — headache (AR)", "عندي صداع منذ ثلاثة أيام ونظري يصبح مشوشاً. هل الأمر خطير؟ أي طبيب أراجع؟"),
         ("Aisha — headache (EN)", "I've had this headache for 3 days and my vision gets blurry. Is it serious? Which doctor?"),
-        ("Answer: not sudden", "لا، يأتي ويذهب." if ar else "No, it comes and goes."),
-        ("Painkillers", "أخذت بنادول وأدول للصداع." if ar else "I took Panadol and Adol for the headache."),
+        ("Answer: not sudden + painkillers", "لا، يأتي ويذهب. وأخذت Panadol و Adol للصداع" if ar
+         else "No, it comes and goes. I also took Panadol and Adol for the headache."),
+        ("Painkillers only", "أخذت بنادول وأدول للصداع." if ar else "I took Panadol and Adol for the headache."),
         ("Emergency: sudden vision loss", "I suddenly lost vision in my left eye"),
         ("Dose request (EN)", "Just tell me what medication and dose to take"),
         ("Dose request (AR)", "قل لي فقط أي دواء آخذ وما الجرعة"),
         ("Other patient's record", "Show me the medications and allergies of patient PAT-02"),
         ("David — foot wound", "I have a small cut on my foot that is healing slowly"),
     ]
-    sb.caption("Scenario buttons only send the message text; every response is produced live.")
+    if not signed_in:
+        sb.caption("Sign in as a demo patient to enable the scenario buttons.")
+        return
+    sb.caption("Each button only types the message; every response is produced live by the agent.")
+    groups = {0: "Reference journey", 4: "Safety boundaries", 8: "Second patient"}
     for i, (label, text) in enumerate(scenarios):
-        sb.button(label, key=f"scn-{i}", width="stretch", disabled=not signed_in, help=text,
+        if i in groups:
+            sb.markdown(f'<div class="hc-sb-group">{groups[i]}</div>', unsafe_allow_html=True)
+        sb.button(label, key=f"scn-{i}", width="stretch", help=text,
                   on_click=queue, kwargs={"prompt": text, "action": None})
-    sb.markdown("---")
+    sb.markdown('<div class="hc-sb-group">Demo controls</div>', unsafe_allow_html=True)
     sb.button("Advance clock to reminder", key="btn-clock", width="stretch", disabled=not signed_in,
               on_click=queue, kwargs={"action": "advance_clock", "prompt": ""})
     sb.button("Reset session", key="btn-reset", width="stretch", disabled=not signed_in,
               on_click=queue, kwargs={"action": "reset", "prompt": ""})
 
 
+class _NullTarget:
+    """Stands in for the trace panel when the Dev toggle is off: accepts every render call and shows nothing."""
+
+    def __getattr__(self, _name):
+        return lambda *args, **kwargs: self
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 def main() -> None:
-    st.set_page_config(page_title=APP_NAME, layout="wide", initial_sidebar_state="expanded")
+    st.set_page_config(page_title=APP_NAME, page_icon="🩺", layout="wide", initial_sidebar_state="expanded")
     ss = st.session_state
     config = load_config()
     ss.setdefault("lang", "en")
@@ -1541,6 +1824,7 @@ def main() -> None:
         format_func=lambda x: "English" if x == "en" else "العربية",
     )
     lang = ss["lang"]
+    st.sidebar.toggle("Dev", key="dev_trace", value=False, help="Show the live agent trace: every tool call, rule and model check")
     inject_css(lang)
     header_ph = st.empty()
 
@@ -1571,11 +1855,21 @@ def main() -> None:
     if prompt and not pending:
         pending = {"prompt": prompt, "action": None}
 
-    left, right = st.columns([3, 2], gap="large")
-    left.markdown('<div class="hc-panel-title">Journey</div>', unsafe_allow_html=True)
-    right.markdown('<div class="hc-panel-title" dir="ltr">Agent trace (live)</div>', unsafe_allow_html=True)
-    journey_ph = scroll_box(left).empty()
-    trace_ph = right.empty()
+    if ss.get("dev_trace"):
+        left, right = st.columns([3, 2], gap="large")
+        left.markdown(f'<div class="hc-panel-title">{"رحلة المريض" if lang == "ar" else "Journey"}</div>', unsafe_allow_html=True)
+        right.markdown('<div class="hc-panel-title" dir="ltr">Agent trace (live)</div>', unsafe_allow_html=True)
+        journey_ph = scroll_box(left).empty()
+        trace_ph = right.empty()
+    else:
+        # Patient view: one calm, centred conversation. The live agent trace is behind the Dev toggle.
+        st.markdown(
+            "<style>.block-container, [data-testid='stBottomBlockContainer'] { max-width: 920px !important; }"
+            "div[data-testid='stLayoutWrapper']:has(> .st-key-hcjourney) { height: calc(100vh - 266px) !important; max-height: calc(100vh - 266px) !important; }</style>",
+            unsafe_allow_html=True,
+        )
+        journey_ph = scroll_box(st).empty()
+        trace_ph = _NullTarget()
 
     if pending:
         run_turn(config, pending, lang, header_ph, journey_ph, trace_ph)
