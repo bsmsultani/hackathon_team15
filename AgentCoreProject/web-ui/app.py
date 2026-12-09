@@ -979,7 +979,7 @@ div[data-testid="stLayoutWrapper"]:has(> .st-key-hcjourney) { height: calc(100vh
   border: 1px solid #CFE3DF; padding: 4px 12px; border-radius: 999px; }
 .hc-h1 { font-size: clamp(2rem, 3.6vw, 2.9rem); line-height: 1.12; font-weight: 750; color: var(--ink); margin: 14px auto 10px; max-width: 800px; }
 .hc-land[dir="ltr"] .hc-h1 { letter-spacing: -.03em; }
-.hc-h1 em { font-style: normal; background: linear-gradient(90deg, #0B6E63, #14A896); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hc-h1 em { font-style: normal; color: #0B6E63; }  /* solid colour: gradient-clipped text cut the tail of the y */
 .hc-land p { font-size: 1.02rem; color: var(--ink-2); max-width: 640px; margin: 0 auto; line-height: 1.6; }
 .hc-land .hc-steps { margin: 16px 0 0; } .hc-land .hc-step { background: rgba(255,255,255,.8); border: 1px solid #CFE3DF; }
 .hc-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; max-width: 780px; margin: 18px auto 0; }
