@@ -828,7 +828,7 @@ a.hc-998 { border-radius: var(--r-md); border-width: 2px; }
 .stButton button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover { background: var(--brand-strong) !important; border-color: var(--brand-strong) !important; }
 
 /* Sidebar */
-section[data-testid="stSidebar"] { background: var(--night); width: 268px !important; min-width: 268px !important; }
+section[data-testid="stSidebar"] { background: var(--night); }
 section[data-testid="stSidebar"] h3 { font-size: .7rem; font-weight: 650; letter-spacing: .1em; color: rgba(255,255,255,.55); }
 section[data-testid="stSidebar"] .stButton button { background: transparent; border: 1px solid rgba(255,255,255,.10); font-weight: 500;
   font-size: .86rem; min-height: 2rem; padding: 4px 12px; }
