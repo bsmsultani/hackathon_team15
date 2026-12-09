@@ -9,3 +9,16 @@ __pycache__/
 cdk.out/
 .aws/
 **/credentials
+
+# Local config and demo sign-ins (never commit)
+**/web_config.json
+**/demo_users.local.json
+**/.env.local
+# Local tooling
+.pytest_cache/
+.DS_Store
+.remember/
+node_modules/
+AgentCoreProject/agentcore/.cache/
+AgentCoreProject/agentcore/.cli/*
+!AgentCoreProject/agentcore/.cli/deployed-state.json

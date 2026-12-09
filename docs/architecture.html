@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Health Companion — Team 15 — architecture (what we built)</title>
+<style>
+@page { size: A4 landscape; margin: 0; }
+html, body { margin: 0; padding: 0; background: #FFFFFF; }
+body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { position: relative; width: 1122px; height: 792px; overflow: hidden;
+  font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #16232A; }
+.title { position: absolute; left: 16px; top: 12px; font-size: 21px; font-weight: 800; color: #0B3B36; letter-spacing: .01em; }
+.subtitle { position: absolute; left: 16px; top: 42px; font-size: 10.5px; color: #33454C; }
+.box { position: absolute; box-sizing: border-box; border: 1.6px solid #9FB3B8; border-radius: 8px; background: #FFFFFF;
+  padding: 5px 7px; font-size: 9.2px; line-height: 1.32; }
+.box h4 { margin: 0 0 3px; font-size: 10.6px; line-height: 1.2; font-weight: 800; }
+.box ul { margin: 2px 0 0; padding-left: 12px; }
+.box li { margin: 0 0 1px; }
+.app { border-color: #00695C; background: #F1F8F7; }
+.app h4 { color: #00564D; }
+.aws { border-color: #E07B00; background: #FFF9F0; }
+.aws h4 { color: #9A4A00; }
+.ghost { border: 1.6px dashed #A8B2B5; background: #F6F7F7; color: #6B777B; }
+.ghost h4 { color: #6B777B; }
+.runtime { border: 2.4px solid #E07B00; background: #FFFCF7; border-radius: 12px; padding: 0; }
+.runtime-head { position: absolute; left: 12px; top: 7px; font-size: 12.4px; font-weight: 800; color: #9A4A00; }
+.runtime-head span { font-weight: 600; color: #33454C; font-size: 10.4px; }
+.step { position: absolute; box-sizing: border-box; top: 112px; width: 86px; height: 148px; border-radius: 7px; border: 1.6px solid;
+  padding: 4px 5px; font-size: 8.6px; line-height: 1.28; background: #FFFFFF; }
+.step b { display: block; font-size: 9.8px; line-height: 1.18; margin: 3px 0 2px; color: #16232A; }
+.tag { display: inline-block; white-space: nowrap; font-size: 7.4px; font-weight: 900; letter-spacing: .04em; padding: 1px 4px; border-radius: 3px; }
+.t-rule { background: #FFD54F; color: #3D2E00; }
+.t-agent { background: #4FC3F7; color: #00293B; }
+.t-guard { background: #7E57C2; color: #FFFFFF; }
+.t-model { background: #3949AB; color: #FFFFFF; }
+.t-out { background: #00695C; color: #FFFFFF; }
+.s-rule { border-color: #C79A00; background: #FFFBEA; }
+.s-agent { border-color: #0288D1; background: #EAF7FD; border-width: 2.4px; }
+.s-guard { border-color: #7E57C2; background: #F5F0FC; }
+.s-model { border-color: #3949AB; background: #EEF0FA; }
+.s-out { border-color: #00695C; background: #EEF7F5; }
+.note { position: absolute; font-size: 8.4px; color: #33454C; line-height: 1.3; }
+.tools { position: absolute; box-sizing: border-box; left: 312px; top: 282px; width: 780px; height: 173px; border: 1.6px solid #0288D1;
+  border-radius: 9px; background: #F7FBFE; }
+.tools-head { position: absolute; left: 10px; top: 6px; font-size: 10.6px; font-weight: 800; color: #01579B; }
+.tools-head span { font-weight: 600; color: #33454C; font-size: 9.4px; }
+.chip { position: absolute; box-sizing: border-box; top: 40px; width: 101px; height: 132px; border: 1.4px solid #4FA9D8; border-radius: 7px;
+  background: #FFFFFF; padding: 5px 6px; font-size: 8.5px; line-height: 1.3; }
+.chip code { display: block; font-family: Menlo, "SF Mono", Consolas, monospace; font-size: 8.6px; font-weight: 800; color: #01579B;
+  margin-bottom: 3px; word-break: normal; overflow-wrap: normal; }
+.chip .src { display: block; margin-top: 4px; color: #6B5200; font-size: 7.9px; }
+.alabel { position: absolute; font-size: 8.1px; line-height: 1.22; color: #22343A; font-weight: 600; }
+.legend { position: absolute; box-sizing: border-box; border: 1.2px solid #C5D1D4; border-radius: 8px; background: #FBFCFC; padding: 6px 9px;
+  font-size: 8.8px; line-height: 1.45; }
+.legend h5, .hitl h5 { margin: 0 0 2px; font-size: 9.6px; font-weight: 800; color: #0B3B36; }
+.legend .row { display: flex; align-items: center; gap: 6px; }
+.hitl { position: absolute; box-sizing: border-box; border: 1.6px solid #00695C; border-radius: 8px; background: #F1F8F7; padding: 6px 9px;
+  font-size: 8.8px; line-height: 1.4; }
+.footer { position: absolute; left: 16px; right: 16px; top: 744px; border-top: 1.2px solid #C5D1D4; padding-top: 6px; font-size: 9.6px; color: #22343A; }
+.footer b { color: #0B3B36; }
+.small { font-size: 8px; color: #4A5B61; }
+svg.arrows { position: absolute; left: 0; top: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="title">Health Companion — Team 15 — architecture (what we built)</div>
+  <div class="subtitle">Bilingual (Arabic / English) health-navigation agent for Dubai residents: urgency triage with cited guidance, medicine checks, an in-network specialist, booking only with the patient's approval.</div>
+
+  <!-- Left column: patient, web UI, sign-in, memory, observability -->
+  <div class="box app" style="left:16px; top:72px; width:190px; height:64px;">
+    <h4>Patient — Aisha (Arabic / English)</h4>
+    Describes symptoms in Arabic, English or a mix. Demo patients: Aisha, David, Omar (synthetic).
+  </div>
+
+  <div class="box app" style="left:16px; top:164px; width:190px; height:182px;">
+    <h4>Streamlit web UI — presenter laptop (127.0.0.1)</h4>
+    <ul>
+      <li><b>Journey panel</b>: chat + cards, right-to-left in Arabic</li>
+      <li><b>Trace panel</b> (live): every step labelled AGENT / RULE, tool calls, ms</li>
+      <li><b>Presenter panel</b>: language, scenario buttons, reset, advance clock</li>
+      <li><b>Confirm</b> button on an option = the only way to approve a booking</li>
+    </ul>
+  </div>
+
+  <div class="box aws" style="left:16px; top:378px; width:190px; height:86px;">
+    <h4>Amazon Cognito (user pool)</h4>
+    Sign-in (USER_PASSWORD_AUTH). Token verified with GetUser <b>before every call</b>; patient id comes only from the verified email.
+  </div>
+
+  <div class="box ghost" style="left:16px; top:486px; width:190px; height:74px;">
+    <h4>Amazon Bedrock AgentCore Memory</h4>
+    Provisioned by the kit. This build stores <b>no health data</b> in it.
+  </div>
+
+  <div class="box aws" style="left:16px; top:580px; width:190px; height:56px;">
+    <h4>Amazon CloudWatch</h4>
+    GenAI Observability: traces and logs of every invocation.
+  </div>
+
+  <!-- AgentCore Runtime -->
+  <div class="box runtime" style="left:300px; top:70px; width:804px; height:397px;">
+    <div class="runtime-head">Amazon Bedrock AgentCore Runtime — “HealthCompanionAgent” <span>· Strands Agents SDK (Python) · one request = one streamed turn</span></div>
+  </div>
+
+  <div class="step s-rule" style="left:312px;"><span class="tag t-rule">RULE</span><b>Safety_Gate</b>14 red-flag rules, EN + AR, over all messages. Match → EMERGENCY card, call 998. No model call.</div>
+  <div class="step s-rule" style="left:411px;"><span class="tag t-rule">RULE</span><b>Boundary rules</b>Dose / diagnosis / medication change / other patient, EN + AR → fixed refusal.</div>
+  <div class="step s-guard" style="left:510px;"><span class="tag t-guard">GUARDRAIL</span><b>Input check</b>ApplyGuardrail on the patient's message (INPUT).</div>
+  <div class="step s-agent" style="left:609px;"><span class="tag t-agent">AGENT</span><b>Strands Agent</b>Claude Sonnet 5.5 on Amazon Bedrock. Plans the journey and <b style="display:inline;font-size:8.6px;margin:0">chooses the tools</b>.</div>
+  <div class="step s-guard" style="left:708px;"><span class="tag t-guard">GUARDRAIL</span><b>Output check</b>ApplyGuardrail on the draft reply (OUTPUT); a flag forces a second opinion: the reply is shown only if the safety reviewer passes it and the dose filter removed nothing.</div>
+  <div class="step s-rule" style="left:807px;"><span class="tag t-rule">RULE</span><b>Dose filter</b>Strips any dose statement from the reply.</div>
+  <div class="step s-model" style="left:906px;"><span class="tag t-model">2ND MODEL</span><b>Safety reviewer</b>Claude Haiku 5.5 reviews the reply: PASS / REWRITE / BLOCK.</div>
+  <div class="step s-out" style="left:1005px;"><span class="tag t-out">OUTPUT</span><b>Events to UI</b>Typed events (cards, tool steps, done) streamed as SSE.</div>
+
+  <div class="note" style="left:312px; top:265px; width:316px;">Approve, reset and advance-clock are UI actions handled in code.</div>
+  <div class="note" style="left:680px; top:265px; width:412px;">A RULE that fires ends the turn with a fixed, reviewed Arabic / English message: no model call.</div>
+
+  <div class="tools">
+    <div class="tools-head">The agent's 7 tools (Strands @tool wrappers) <span>· patient id injected from the verified sign-in, never from the model · each call shown live in the Trace panel</span></div>
+  </div>
+  <div class="chip" style="left:320px; top:318px;"><code>get_<wbr>my_<wbr>profile</code>Conditions, medications, allergies, insurance plan, home area.<span class="src">Data: DynamoDB via Gateway</span></div>
+  <div class="chip" style="left:429px; top:318px;"><code>triage_<wbr>symptoms</code>Deterministic urgency rules (EMERGENCY / URGENT / ROUTINE) with the verbatim guideline quote; asks a clarifying question when needed.<span class="src">Data: Knowledge Base Retrieve</span></div>
+  <div class="chip" style="left:538px; top:318px;"><code>check_<wbr>medications</code>UAE brand names → ingredients (EN + AR); double dosing, interaction and allergy rules.<span class="src">Data: KB-sourced rules in code</span></div>
+  <div class="chip" style="left:647px; top:318px;"><code>find_<wbr>specialists</code>Right specialty, in-network as a hard filter, distance in km, slots inside the urgency window.<span class="src">Data: providers via Gateway + synthetic Dubai areas / slots</span></div>
+  <div class="chip" style="left:756px; top:318px;"><code>book_<wbr>appointment</code>Runs only if the patient's Confirm was recorded — <b>approval verified in code</b>; the agent has no approval tool.<span class="src">Simulated booking</span></div>
+  <div class="chip" style="left:865px; top:318px;"><code>prepare_<wbr>visit_<wbr>summary</code>Visit summary for the patient + SBAR handover for the doctor, dose-filtered.<span class="src">From the session</span></div>
+  <div class="chip" style="left:974px; top:318px;"><code>schedule_<wbr>reminder</code>Reminder 60 min before the visit with what to mention to the doctor (demo clock).<span class="src">Simulated reminder</span></div>
+
+  <!-- AWS services row -->
+  <div class="box aws" style="left:300px; top:500px; width:160px; height:112px;">
+    <h4>Amazon Bedrock AgentCore Gateway</h4>
+    MCP endpoint (tools/call). Cognito M2M token from AgentCore Identity.
+    <div class="small" style="margin-top:3px">Local runs read the same tables directly when no Gateway URL is set.</div>
+  </div>
+  <div class="box aws" style="left:490px; top:500px; width:135px; height:112px;">
+    <h4>AWS Lambda</h4>
+    <b>workshop-health-tools</b><br>Patient profile and provider search for the Gateway targets.
+  </div>
+  <div class="box aws" style="left:655px; top:500px; width:165px; height:112px;">
+    <h4>Amazon DynamoDB</h4>
+    <b>workshop-health-patients</b><br><b>workshop-health-providers</b><br>Seeded synthetic records (3 patients, 4 providers).
+  </div>
+  <div class="box aws" style="left:845px; top:500px; width:125px; height:112px;">
+    <h4>Amazon Bedrock Knowledge Bases</h4>
+    Triage + medication guidance. Titan Text Embeddings V2, Amazon S3 Vectors.
+  </div>
+  <div class="box aws" style="left:985px; top:500px; width:119px; height:112px;">
+    <h4>Amazon Bedrock Guardrails</h4>
+    <b>workshop-team-team15</b>, pinned version 2: baseline copy + medication-change topic.
+  </div>
+
+  <!-- Legend and human-in-the-loop -->
+  <div class="legend" style="left:300px; top:630px; width:520px; height:102px;">
+    <h5>Legend</h5>
+    <div class="row"><span class="tag t-agent">AGENT</span> the model decides (which tool, in which order, what to ask).</div>
+    <div class="row"><span class="tag t-rule">RULE</span> deterministic code: same input, same answer; runs before or after the model.</div>
+    <div class="row"><span class="tag t-guard">GUARDRAIL</span><span class="tag t-model">2ND MODEL</span> model-based checks: Amazon Bedrock Guardrails and the independent Claude Haiku 5.5 reviewer.</div>
+    <div class="row"><svg width="34" height="8"><line x1="0" y1="4" x2="34" y2="4" stroke="#33454C" stroke-width="1.6"/></svg> call / data flow &nbsp;&nbsp;<svg width="34" height="8"><line x1="0" y1="4" x2="34" y2="4" stroke="#8E9A9E" stroke-width="1.6" stroke-dasharray="4 3"/></svg> provisioned, not used for health data</div>
+  </div>
+  <div class="hitl" style="left:840px; top:630px; width:264px; height:102px;">
+    <h5>Patient in control</h5>
+    The agent proposes options; nothing is booked until the patient presses Confirm in the UI. The approval is recorded by code in the session, and book_appointment checks it. Emergencies stop the flow and show 998.
+  </div>
+
+  <div class="footer"><b>Region us-west-2 (workshop).</b> All patient, provider, slot and booking data is synthetic; bookings and reminders are simulated. <b>Production target: AWS Middle East (UAE) Region.</b></div>
+
+  <!-- Arrows -->
+  <svg class="arrows" width="1122" height="792" viewBox="0 0 1122 792">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#33454C"/>
+      </marker>
+      <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#8E9A9E"/>
+      </marker>
+    </defs>
+    <g stroke="#33454C" stroke-width="1.6" fill="none">
+      <!-- patient -> UI -->
+      <line x1="111" y1="136" x2="111" y2="162" marker-end="url(#ah)"/>
+      <!-- UI <-> Cognito -->
+      <line x1="96" y1="346" x2="96" y2="376" marker-end="url(#ah)"/>
+      <line x1="126" y1="378" x2="126" y2="348" marker-end="url(#ah)"/>
+      <!-- UI -> Runtime, Runtime -> UI -->
+      <line x1="206" y1="212" x2="298" y2="212" marker-end="url(#ah)"/>
+      <line x1="300" y1="300" x2="208" y2="300" marker-end="url(#ah)"/>
+      <!-- pipeline arrows -->
+      <line x1="398" y1="186" x2="410" y2="186" marker-end="url(#ah)"/>
+      <line x1="497" y1="186" x2="509" y2="186" marker-end="url(#ah)"/>
+      <line x1="596" y1="186" x2="608" y2="186" marker-end="url(#ah)"/>
+      <line x1="695" y1="186" x2="707" y2="186" marker-end="url(#ah)"/>
+      <line x1="794" y1="186" x2="806" y2="186" marker-end="url(#ah)"/>
+      <line x1="893" y1="186" x2="905" y2="186" marker-end="url(#ah)"/>
+      <line x1="992" y1="186" x2="1004" y2="186" marker-end="url(#ah)"/>
+      <!-- agent -> tools (both ways: calls + results) -->
+      <line x1="642" y1="260" x2="642" y2="280" marker-end="url(#ah)"/>
+      <line x1="662" y1="282" x2="662" y2="262" marker-end="url(#ah)"/>
+      <!-- tools -> Gateway -> Lambda -> DynamoDB -->
+      <line x1="380" y1="455" x2="380" y2="498" marker-end="url(#ah)"/>
+      <line x1="460" y1="556" x2="488" y2="556" marker-end="url(#ah)"/>
+      <line x1="625" y1="556" x2="653" y2="556" marker-end="url(#ah)"/>
+      <!-- tools -> KB -->
+      <line x1="907" y1="455" x2="907" y2="498" marker-end="url(#ah)"/>
+      <!-- runtime -> Guardrails -->
+      <line x1="1044" y1="467" x2="1044" y2="498" marker-end="url(#ah)"/>
+      <!-- runtime -> CloudWatch -->
+      <polyline points="300,440 256,440 256,608 208,608" marker-end="url(#ah)"/>
+    </g>
+    <!-- runtime .. memory (dashed, not used for health data) -->
+    <polyline points="300,420 232,420 232,523 208,523" fill="none" stroke="#8E9A9E" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#ahg)"/>
+  </svg>
+
+  <!-- Arrow labels -->
+  <div class="alabel" style="left:214px; top:178px; width:82px;">InvokeAgentRuntime (SigV4)</div>
+  <div class="alabel" style="left:214px; top:304px; width:84px;">live event stream (SSE)</div>
+  <div class="alabel" style="left:134px; top:350px; width:70px;">sign-in, GetUser</div>
+  <div class="alabel" style="left:386px; top:469px; width:120px;">MCP tools/call (patient + provider data)</div>
+  <div class="alabel" style="left:913px; top:469px; width:68px;">Retrieve (triage_symptoms)</div>
+  <div class="alabel" style="left:1049px; top:469px; width:60px;">ApplyGuardrail in + out</div>
+  <div class="alabel" style="left:260px; top:570px; width:38px;">traces</div>
+</div>
+</body>
+</html>
