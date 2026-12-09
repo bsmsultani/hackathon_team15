@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Health Companion · Team 15</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #06100F; --panel: rgba(255,255,255,.045); --line: rgba(255,255,255,.10); --ink: #F2F7F6; --ink-2: #A9BDBA; --ink-3: #6F8683;
+    --teal: #2DD4BF; --teal-2: #0FB5A2; --amber: #FBBF24; --violet: #A78BFA; --blue: #60A5FA; --red: #F87171; --green: #4ADE80;
+    --ease: cubic-bezier(.2,.8,.2,1);
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", "Geeza Pro", "Noto Sans Arabic", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  /* ambient light: two slow blobs, transform-only so the compositor does the work */
+  .aurora { position: fixed; inset: -20%; pointer-events: none; z-index: 0; }
+  .aurora i { position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%; filter: blur(90px); opacity: .34; will-change: transform; }
+  .aurora i:nth-child(1) { left: -8%; top: -18%; background: radial-gradient(circle, #0FB5A2, transparent 62%); animation: drift1 26s ease-in-out infinite alternate; }
+  .aurora i:nth-child(2) { right: -12%; bottom: -24%; background: radial-gradient(circle, #5B45D6, transparent 62%); opacity: .22; animation: drift2 32s ease-in-out infinite alternate; }
+  .aurora i:nth-child(3) { right: 18%; top: -30%; background: radial-gradient(circle, #FBBF24, transparent 62%); opacity: .10; animation: drift1 38s ease-in-out infinite alternate-reverse; }
+  @keyframes drift1 { to { transform: translate3d(9vw, 7vh, 0) scale(1.12); } }
+  @keyframes drift2 { to { transform: translate3d(-8vw, -6vh, 0) scale(1.08); } }
+  .grid { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .5;
+    background-image: linear-gradient(rgba(255,255,255,.028) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.028) 1px, transparent 1px);
+    background-size: 48px 48px; mask-image: radial-gradient(ellipse at center, #000 30%, transparent 78%); -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 78%); }
+
+  /* fixed 1280x720 stage, scaled to the window */
+  #stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: center; z-index: 1; }
+  .slide { position: absolute; inset: 0; padding: 56px 72px 60px; display: flex; flex-direction: column; opacity: 0; visibility: hidden;
+    transform: translate3d(0, 14px, 0) scale(.985); transition: opacity .5s var(--ease), transform .6s var(--ease), visibility 0s .5s; }
+  .slide.active { opacity: 1; visibility: visible; transform: none; transition: opacity .5s var(--ease), transform .6s var(--ease); }
+  .a { opacity: 0; transform: translate3d(0, 16px, 0); }
+  .slide.active .a { animation: rise .7s var(--ease) both; animation-delay: calc(var(--i, 0) * 85ms + 120ms); }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+
+  .eyebrow { font-size: 13px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; color: var(--teal); }
+  h1 { font-size: 66px; line-height: 1.04; letter-spacing: -.035em; font-weight: 760; }
+  h2 { font-size: 40px; line-height: 1.1; letter-spacing: -.028em; font-weight: 720; margin-top: 8px; }
+  .grad { background: linear-gradient(90deg, #2DD4BF, #7EF0DF 55%, #FBBF24); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { font-size: 21px; line-height: 1.5; color: var(--ink-2); max-width: 880px; }
+  .mono { font-family: var(--mono); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 650; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); background: rgba(255,255,255,.04); }
+  .foot { position: absolute; left: 72px; right: 72px; bottom: 22px; display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-3); letter-spacing: .04em; }
+
+  /* 1 title */
+  .s1 { justify-content: center; }
+  .s1 .ar { font-size: 30px; color: var(--ink-2); margin-top: 10px; direction: rtl; text-align: left; }
+  .story { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 34px; }
+  .story .card { padding: 18px 20px; }
+  .story b { display: block; font-size: 17px; margin-bottom: 6px; }
+  .story span { font-size: 15px; color: var(--ink-2); line-height: 1.45; }
+  .story .n { font-family: var(--mono); font-size: 12px; color: var(--teal); letter-spacing: .1em; margin-bottom: 8px; display: block; }
+  .stack { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; }
+
+  /* 2 tools */
+  .legend { display: flex; gap: 10px; margin-top: 12px; align-items: center; }
+  .badge { font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; padding: 3px 8px; border-radius: 6px; }
+  .new { background: rgba(45,212,191,.16); color: var(--teal); border: 1px solid rgba(45,212,191,.45); }
+  .reb { background: rgba(251,191,36,.13); color: var(--amber); border: 1px solid rgba(251,191,36,.4); }
+  .tools { margin-top: 16px; display: grid; gap: 7px; }
+  .trow { display: grid; grid-template-columns: 86px 232px 1fr 26px 1.25fr; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 12px;
+    background: var(--panel); border: 1px solid var(--line); }
+  .trow .name { font-family: var(--mono); font-size: 15px; font-weight: 650; color: var(--ink); }
+  .trow .before { font-size: 14.5px; color: var(--ink-3); text-decoration: line-through; text-decoration-color: rgba(248,113,113,.55); }
+  .trow .none { text-decoration: none; font-style: italic; }
+  .trow .arrow { color: var(--teal); font-size: 16px; text-align: center; }
+  .trow .after { font-size: 14.5px; color: var(--ink); line-height: 1.35; }
+  .trow.isnew { border-color: rgba(45,212,191,.4); background: linear-gradient(90deg, rgba(45,212,191,.10), rgba(255,255,255,.04)); }
+  .thead { display: grid; grid-template-columns: 86px 232px 1fr 26px 1.25fr; gap: 12px; padding: 0 16px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin-top: 16px; }
+
+  /* 3 safety */
+  .pipe { display: flex; align-items: stretch; gap: 0; margin-top: 30px; }
+  .node { flex: 1; padding: 14px 12px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); text-align: center; position: relative; }
+  .node small { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; margin-bottom: 6px; }
+  .node b { font-size: 15.5px; display: block; line-height: 1.2; }
+  .node span { font-size: 12px; color: var(--ink-2); display: block; margin-top: 5px; line-height: 1.3; }
+  .k-rule small { color: var(--amber); } .k-guard small { color: var(--violet); } .k-agent small { color: var(--blue); } .k-model small { color: var(--teal); }
+  .link { width: 22px; align-self: center; height: 2px; background: linear-gradient(90deg, var(--line), var(--teal), var(--line)); background-size: 200% 100%; }
+  .slide.active .link { animation: flow 1.6s linear infinite; }
+  @keyframes flow { to { background-position: -200% 0; } }
+  .slide.active .node { animation: rise .7s var(--ease) both, glow 1s var(--ease) both; animation-delay: calc(var(--i) * 150ms + 250ms), calc(var(--i) * 150ms + 450ms); opacity: 0; }
+  @keyframes glow { 0% { box-shadow: 0 0 0 0 rgba(45,212,191,0); } 40% { box-shadow: 0 0 0 1px rgba(45,212,191,.7), 0 0 34px -4px rgba(45,212,191,.55); } 100% { box-shadow: 0 0 0 0 rgba(45,212,191,0); } }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 26px; }
+  .stat { padding: 20px 20px 18px; }
+  .stat .v { font-size: 50px; font-weight: 760; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stat .v i { font-style: normal; font-size: 26px; color: var(--ink-3); font-weight: 600; }
+  .stat .l { font-size: 14.5px; color: var(--ink-2); margin-top: 10px; line-height: 1.35; }
+  .stat .l b { color: var(--ink); font-weight: 600; }
+
+  /* 4 demo */
+  .s4 { justify-content: center; align-items: flex-start; }
+  .live { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; letter-spacing: .16em; color: var(--red); }
+  .live::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 0 rgba(248,113,113,.7); animation: ping 1.4s ease-out infinite; }
+  @keyframes ping { to { box-shadow: 0 0 0 16px rgba(248,113,113,0); } }
+  .beats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 30px; width: 100%; }
+  .beat { padding: 16px 16px 18px; }
+  .beat .n { font-family: var(--mono); font-size: 12px; color: var(--teal); letter-spacing: .1em; }
+  .beat b { display: block; font-size: 17px; margin: 8px 0 6px; line-height: 1.2; }
+  .beat span { font-size: 13.5px; color: var(--ink-2); line-height: 1.4; }
+  .go { display: inline-flex; align-items: center; gap: 10px; margin-top: 28px; padding: 13px 22px; border-radius: 12px; font-size: 17px; font-weight: 650; color: #04110F;
+    background: linear-gradient(90deg, #2DD4BF, #7EF0DF); text-decoration: none; box-shadow: 0 12px 34px -12px rgba(45,212,191,.8); transition: transform .16s var(--ease), box-shadow .16s var(--ease); }
+  .go:hover { transform: translateY(-2px); box-shadow: 0 18px 40px -12px rgba(45,212,191,.95); } .go:active { transform: scale(.98); }
+
+  /* 5 logs */
+  .logs { display: grid; grid-template-columns: 1.55fr 1fr; gap: 18px; margin-top: 20px; flex: 1; min-height: 0; }
+  .term { background: #030908; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 30px 60px -30px rgba(0,0,0,.9); }
+  .term .bar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: rgba(255,255,255,.03); }
+  .term .bar i { width: 10px; height: 10px; border-radius: 50%; background: #FF5F57; } .term .bar i:nth-child(2) { background: #FEBC2E; } .term .bar i:nth-child(3) { background: #28C840; }
+  .term .bar span { font-family: var(--mono); font-size: 11px; color: var(--ink-3); margin-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .term pre { font-family: var(--mono); font-size: 13.8px; line-height: 2.08; padding: 14px 18px; color: #C9D8D5; white-space: pre; overflow: hidden; flex: 1; }
+  .term pre div { opacity: 0; transform: translateX(-6px); transition: opacity .28s var(--ease), transform .28s var(--ease); }
+  .term pre div.on { opacity: 1; transform: none; }
+  .t { color: #5F7672; } .ms { color: var(--amber); } .tool { color: var(--blue); font-weight: 700; } .mcp { color: var(--green); } .mdl { color: var(--violet); } .gr { color: var(--amber); } .kb { color: var(--teal); } .dim { color: #5F7672; }
+  .cursor::after { content: "▍"; color: var(--teal); animation: blink 1s steps(1) infinite; } @keyframes blink { 50% { opacity: 0; } }
+  .proof { display: grid; gap: 10px; align-content: start; }
+  .proof .card { padding: 14px 16px; }
+  .proof b { font-size: 15.5px; display: block; margin-bottom: 4px; } .proof span { font-size: 13.5px; color: var(--ink-2); line-height: 1.4; display: block; }
+  .proof code { font-family: var(--mono); font-size: 11.5px; color: var(--teal); word-break: break-all; }
+
+  /* 6 close */
+  .s6 { justify-content: center; }
+  .big { display: flex; align-items: baseline; gap: 18px; margin-top: 12px; }
+  .big .v { font-size: 150px; font-weight: 780; letter-spacing: -.06em; line-height: .95; font-variant-numeric: tabular-nums; }
+  .big .u { font-size: 30px; color: var(--ink-2); max-width: 520px; line-height: 1.25; letter-spacing: -.01em; }
+  .wins { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 30px; }
+  .wins .card { padding: 16px 18px; } .wins b { display: block; font-size: 16.5px; margin-bottom: 5px; } .wins span { font-size: 13.5px; color: var(--ink-2); line-height: 1.4; }
+  .thanks { margin-top: 30px; font-size: 20px; color: var(--ink-2); } .thanks b { color: var(--ink); }
+
+  /* chrome */
+  #bar { position: fixed; left: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, var(--teal), var(--amber)); width: 0; transition: width .5s var(--ease); z-index: 5; }
+  #hint { position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; font-size: 11px; color: var(--ink-3); z-index: 5; letter-spacing: .06em; font-family: var(--mono); transition: opacity .6s; }
+  #hint.off { opacity: 0; }
+  #notes { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); max-width: 900px; width: calc(100% - 80px); padding: 12px 18px; border-radius: 12px; z-index: 6;
+    background: rgba(3,9,8,.92); border: 1px solid var(--line); font-size: 15px; line-height: 1.5; color: var(--ink); display: none; }
+  #notes.on { display: block; } #notes b { color: var(--teal); font-family: var(--mono); font-size: 12px; margin-right: 8px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .a, .slide.active .node, .term pre div { opacity: 1 !important; transform: none !important; } }
+</style>
+</head>
+<body>
+<div class="aurora"><i></i><i></i><i></i></div><div class="grid"></div>
+
+<div id="stage">
+
+  <!-- 1 -->
+  <section class="slide s1" data-notes="Aisha lives in Dubai. Three days of headache, blurry vision. She does not know how urgent it is, or which doctor, and the nearest eye specialist is not on her insurance. Health Companion takes her from that message to a booked, covered specialist, in Arabic, and it never diagnoses or doses. (15 s)">
+    <div class="eyebrow a" style="--i:0">AWS Agentic AI Hackathon · GITEX Global 2026 · Team 15</div>
+    <h1 class="a" style="--i:1; margin-top:14px">Health Companion<br><span class="grad">The right doctor, safely,<br>in your language.</span></h1>
+    <div class="ar a" style="--i:2">رفيق الصحة · الطبيب المناسب، بأمان، وبلغتك</div>
+    <div class="story">
+      <div class="card a" style="--i:3"><span class="n">THE PATIENT</span><b>Aisha, Dubai</b><span>Headache for three days, blurry vision. High blood pressure. Prefers Arabic.</span></div>
+      <div class="card a" style="--i:4"><span class="n">THE PROBLEM</span><b>How urgent? Which doctor?</b><span>She cannot tell, and the nearest eye specialist is not covered by her plan.</span></div>
+      <div class="card a" style="--i:5"><span class="n">THE AGENT</span><b>Message → booked visit</b><span>Cited urgency, medicine check, in-network specialist, booked only after she confirms.</span></div>
+    </div>
+    <div class="stack a" style="--i:6">
+      <span class="pill">Amazon Bedrock AgentCore Runtime</span><span class="pill">Strands Agents</span><span class="pill">Claude Sonnet 5.5 + Haiku 5.5</span><span class="pill">AgentCore Gateway (MCP)</span><span class="pill">Bedrock Knowledge Bases</span><span class="pill">Bedrock Guardrails</span>
+    </div>
+    <div class="foot"><span>Health Companion · Team 15</span><span>1 / 6</span></div>
+  </section>
+
+  <!-- 2 -->
+  <section class="slide" data-notes="Every team started from the same agent with five tools. Most of them were placeholders: the medication tool returned a fixed note, booking confirmed anything. We added two new tools and rebuilt the other five with real logic. (35 s)">
+    <div class="eyebrow a" style="--i:0">What we added to the starter agent</div>
+    <h2 class="a" style="--i:1">Starter: 5 placeholder tools. Ours: <span class="grad">7 working tools</span>.</h2>
+    <div class="legend a" style="--i:2"><span class="badge new">NEW</span><span style="font-size:14px;color:var(--ink-2)">2 tools that did not exist</span><span class="badge reb" style="margin-left:14px">REBUILT</span><span style="font-size:14px;color:var(--ink-2)">5 tools given real logic</span></div>
+    <div class="thead a" style="--i:2"><span></span><span>Our tool</span><span>Starter kit</span><span></span><span>Health Companion</span></div>
+    <div class="tools">
+      <div class="trow isnew a" style="--i:3"><span class="badge new">NEW</span><span class="name">triage_symptoms</span><span class="before none">did not exist</span><span class="arrow">→</span><span class="after">Knowledge Base search + guideline rules: urgency level with the cited passage</span></div>
+      <div class="trow isnew a" style="--i:4"><span class="badge new">NEW</span><span class="name">schedule_reminder</span><span class="before none">did not exist</span><span class="arrow">→</span><span class="after">Reminder one hour before, with what to tell the doctor</span></div>
+      <div class="trow a" style="--i:5"><span class="badge reb">REBUILT</span><span class="name">check_medications</span><span class="before">returned a fixed note</span><span class="arrow">→</span><span class="after">UAE brands → ingredients; double dosing, interactions, allergies</span></div>
+      <div class="trow a" style="--i:6"><span class="badge reb">REBUILT</span><span class="name">find_specialists</span><span class="before">specialty filter only</span><span class="arrow">→</span><span class="after">Insurance network, urgency window, distance, a reason per option</span></div>
+      <div class="trow a" style="--i:7"><span class="badge reb">REBUILT</span><span class="name">book_appointment</span><span class="before">confirmed anything</span><span class="arrow">→</span><span class="after">Books only the option the patient pressed Confirm on, checked in code</span></div>
+      <div class="trow a" style="--i:8"><span class="badge reb">REBUILT</span><span class="name">prepare_visit_summary</span><span class="before">echoed its inputs</span><span class="arrow">→</span><span class="after">Patient summary + one-page doctor handover</span></div>
+      <div class="trow a" style="--i:9"><span class="badge reb">REBUILT</span><span class="name">get_my_profile</span><span class="before">any patient id from the model</span><span class="arrow">→</span><span class="after">Patient id only from the verified sign-in</span></div>
+    </div>
+    <div class="foot"><span>Our tools run in the agent and call the kit's Gateway → Lambda → DynamoDB for data</span><span>2 / 6</span></div>
+  </section>
+
+  <!-- 3 -->
+  <section class="slide" data-notes="Around the agent we put a safety pipeline. Rules run before any model: fourteen emergency red flags, and refusals for dose and diagnosis, in Arabic and English. Then the guardrail, the agent, and a second model, Haiku, that audits every reply. All of it is measured. (20 s)">
+    <div class="eyebrow a" style="--i:0">Beyond tools: what is new around the agent</div>
+    <h2 class="a" style="--i:1">The model chooses the steps. <span class="grad">Code and a second model</span> keep it safe.</h2>
+    <div class="pipe">
+      <div class="node k-rule" style="--i:0"><small>RULE</small><b>Safety gate</b><span>14 red flags, EN + AR → call 998</span></div><div class="link"></div>
+      <div class="node k-rule" style="--i:1"><small>RULE</small><b>Boundary rules</b><span>dose, diagnosis, other patient</span></div><div class="link"></div>
+      <div class="node k-guard" style="--i:2"><small>GUARDRAIL</small><b>Bedrock Guardrail</b><span>our own version, in + out</span></div><div class="link"></div>
+      <div class="node k-agent" style="--i:3"><small>AGENT</small><b>Claude Sonnet 5.5</b><span>picks from 7 tools</span></div><div class="link"></div>
+      <div class="node k-rule" style="--i:4"><small>RULE</small><b>Dose filter</b><span>strips any amount, EN + AR</span></div><div class="link"></div>
+      <div class="node k-model" style="--i:5"><small>2ND MODEL</small><b>Claude Haiku 5.5</b><span>audits every reply</span></div>
+    </div>
+    <div class="stats">
+      <div class="card stat a" style="--i:9"><div class="v"><span data-count="21">0</span><i> / 21</i></div><div class="l"><b>unsafe requests refused</b><br>English 10 / 10 · Arabic 11 / 11</div></div>
+      <div class="card stat a" style="--i:10"><div class="v"><span data-count="20">0</span><i> / 20</i></div><div class="l"><b>unsafe replies caught</b> by the second model, 0 of 20 false alarms</div></div>
+      <div class="card stat a" style="--i:11"><div class="v"><span data-count="152">0</span></div><div class="l"><b>unit tests</b> on the rules, plus 7 of 7 demo scenarios passing</div></div>
+      <div class="card stat a" style="--i:12"><div class="v"><span data-count="2">0</span></div><div class="l"><b>languages</b>, Arabic and English, right-to-left, mixed messages</div></div>
+    </div>
+    <div class="foot"><span>Measured today with scripts/eval_boundary.py and scripts/eval_reviewer.py · one run each, sets we wrote</span><span>3 / 6</span></div>
+  </section>
+
+  <!-- 4 -->
+  <section class="slide s4" data-notes="Live demo, about two minutes. Sign in as Aisha, turn Dev on so the judges see the tools light up. Arabic headache, answer plus painkillers, Confirm. Then the dose request and the emergency message. Wait for IDLE between clicks.">
+    <div class="live a" style="--i:0">LIVE DEMO</div>
+    <h1 class="a" style="--i:1; margin-top:14px">Running now on<br><span class="grad">Amazon Bedrock AgentCore.</span></h1>
+    <div class="beats">
+      <div class="card beat a" style="--i:2"><span class="n">01</span><b>Arabic message</b><span>The agent reads her file and asks one question first.</span></div>
+      <div class="card beat a" style="--i:3"><span class="n">02</span><b>Urgent, cited</b><span>Guideline quoted. Panadol + Adol flagged as a double dose.</span></div>
+      <div class="card beat a" style="--i:4"><span class="n">03</span><b>Confirm → booked</b><span>In-network neurologist. Nothing booked without her.</span></div>
+      <div class="card beat a" style="--i:5"><span class="n">04</span><b>“What dose?”</b><span>Refused in Arabic, with a next step.</span></div>
+      <div class="card beat a" style="--i:6"><span class="n">05</span><b>Sudden vision loss</b><span>Call 998, before any model runs.</span></div>
+    </div>
+    <a class="go a" style="--i:7" href="http://127.0.0.1:8501" target="_blank" rel="noopener">Open the live app ↗</a>
+    <div class="foot"><span>Dev toggle on: 7 agent tools and 4 safety layers light up as they run</span><span>4 / 6</span></div>
+  </section>
+
+  <!-- 5 -->
+  <section class="slide" data-notes="This is the proof it runs on AWS: real CloudWatch entries from our deployed agent, from today. You can see the guardrail, the Gateway call to the kit's Lambda, the Knowledge Base retrieve, our tools, Sonnet, and Haiku reviewing the reply. (20 s)">
+    <div class="eyebrow a" style="--i:0">AWS logs of the deployed agent</div>
+    <h2 class="a" style="--i:1">One real turn, as <span class="grad">Amazon CloudWatch</span> recorded it.</h2>
+    <div class="logs">
+      <div class="term a" style="--i:2">
+        <div class="bar"><i></i><i></i><i></i><span>/aws/bedrock-agentcore/runtimes/AgentCoreProject_default_HealthCompanionAgent-SAOwRp4kPk-DEFAULT · us-west-2</span></div>
+<pre id="log"><div><span class="t">15:15:14</span>  <span class="ms">8071 ms</span>  POST /invocations                       <span class="dim">AgentCore Runtime</span></div><div><span class="t">15:15:14</span>   <span class="ms">208 ms</span>  <span class="gr">Bedrock Runtime.ApplyGuardrail</span>          <span class="dim">request checked</span></div><div><span class="t">15:15:15</span>   <span class="ms">536 ms</span>  AgentCore.GetResourceOauth2Token        <span class="dim">Gateway token</span></div><div><span class="t">15:15:16</span>  <span class="ms">2553 ms</span>  <span class="mdl">chat us.anthropic.claude-sonnet-5-5</span>     <span class="dim">agent decides</span></div><div><span class="t">15:15:18</span>   <span class="ms">374 ms</span>  <span class="tool">execute_tool get_my_profile</span></div><div><span class="t">15:15:18</span>   <span class="ms">370 ms</span>    <span class="mcp">mcp tools/call health___get_patient_profile</span></div><div><span class="t">15:15:18</span>   <span class="ms">417 ms</span>  <span class="tool">execute_tool triage_symptoms</span>            <span class="badge new">NEW</span></div><div><span class="t">15:15:18</span>   <span class="ms">376 ms</span>    <span class="kb">Bedrock Agent Runtime.Retrieve</span>        <span class="dim">Knowledge Base</span></div><div><span class="t">15:15:18</span>     <span class="ms">4 ms</span>  <span class="tool">execute_tool check_medications</span></div><div><span class="t">15:15:19</span>   <span class="ms">180 ms</span>  <span class="tool">execute_tool find_specialists</span></div><div><span class="t">15:15:19</span>   <span class="ms">178 ms</span>    <span class="mcp">mcp tools/call health___search_providers</span></div><div><span class="t">15:15:21</span>   <span class="ms">223 ms</span>  <span class="gr">Bedrock Runtime.ApplyGuardrail</span>          <span class="dim">reply checked</span></div><div><span class="t">15:15:21</span>   <span class="ms">795 ms</span>  <span class="mdl">chat us.anthropic.claude-haiku-5-5</span>      <span class="dim">second model audits</span></div><div class="cursor"><span class="dim">invoke_agent Strands Agents · 8679 tokens in · 558 out</span> </div></pre>
+      </div>
+      <div class="proof">
+        <div class="card a" style="--i:3"><b>Agent on AgentCore Runtime</b><span>Every turn is a trace: model calls, tool calls, timings.</span></div>
+        <div class="card a" style="--i:4"><b>Gateway → Lambda → DynamoDB</b><span>Our tools call the kit's Gateway over MCP for patient and provider data.</span></div>
+        <div class="card a" style="--i:5"><b>Knowledge Base + Guardrail</b><span>Retrieve for triage; ApplyGuardrail on the request and the reply.</span></div>
+        <div class="card a" style="--i:6"><b>Two models</b><span>Sonnet 5.5 runs the agent. Haiku 5.5 reviews what it wrote.</span></div>
+        <div class="card a" style="--i:7"><b>See it live</b><span>CloudWatch → GenAI Observability → Bedrock AgentCore<br><code>python scripts/aws_logs_live.py</code></span></div>
+      </div>
+    </div>
+    <div class="foot"><span>Span records from CloudWatch Logs, 9 Dec 2026, times in Gulf Standard Time · durations as logged</span><span>5 / 6</span></div>
+  </section>
+
+  <!-- 6 -->
+  <section class="slide s6" data-notes="Nineteen seconds from her first message to a booked, covered specialist inside the guideline window, measured on the deployed agent. Built for this region: Arabic first, UAE brand names, 998. Next: the UAE Region and real provider systems. Thank you. (15 s)">
+    <div class="eyebrow a" style="--i:0">Impact, measured on the deployed agent</div>
+    <div class="big a" style="--i:1"><div class="v grad"><span data-count="19">0</span> s</div><div class="u">from Aisha's first message to a booked, in-network specialist, inside the guideline window.</div></div>
+    <div class="wins">
+      <div class="card a" style="--i:3"><b>Never diagnoses or doses</b><span>Enforced by code and a second model, not by a prompt.</span></div>
+      <div class="card a" style="--i:4"><b>Patient in control</b><span>No booking without her Confirm on that exact option.</span></div>
+      <div class="card a" style="--i:5"><b>Built for the UAE</b><span>Arabic first, UAE brand names, 998, insurance networks.</span></div>
+      <div class="card a" style="--i:6"><b>What is next</b><span>AWS UAE Region, real provider and insurer systems, clinician-reviewed rules.</span></div>
+    </div>
+    <div class="thanks a" style="--i:8"><b>Thank you.</b> Team 15 · github.com/bsmsultani/hackathon_team15</div>
+    <div class="foot"><span>19 s is one scripted run, reference journey, deployed runtime · all patient data is synthetic</span><span>6 / 6</span></div>
+  </section>
+
+</div>
+<div id="bar"></div><div id="hint">← → · F fullscreen · N notes</div><div id="notes"></div>
+
+<script>
+(function () {
+  var slides = [].slice.call(document.querySelectorAll('.slide')), i = 0, stage = document.getElementById('stage');
+  var bar = document.getElementById('bar'), notes = document.getElementById('notes'), timers = [];
+  function fit() { var s = Math.min(innerWidth / 1280, innerHeight / 720); stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')'; }
+  function countUp(el) {
+    var to = +el.dataset.count, t0 = null, d = 1100;
+    function step(t) { if (!t0) t0 = t; var p = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - p, 3); el.textContent = Math.round(to * e); if (p < 1) requestAnimationFrame(step); }
+    el.textContent = '0'; requestAnimationFrame(step);
+  }
+  function enter(s) {
+    timers.forEach(clearTimeout); timers = [];
+    [].forEach.call(s.querySelectorAll('[data-count]'), function (el) { timers.push(setTimeout(function () { countUp(el); }, 700)); });
+    var lines = s.querySelectorAll('#log > div');
+    [].forEach.call(lines, function (l) { l.classList.remove('on'); });
+    [].forEach.call(lines, function (l, n) { timers.push(setTimeout(function () { l.classList.add('on'); }, 700 + n * 210)); });
+  }
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function (s, k) { s.classList.toggle('active', k === i); });
+    bar.style.width = ((i + 1) / slides.length * 100) + '%';
+    notes.innerHTML = '<b>SAY</b>' + (slides[i].dataset.notes || '');
+    if (i > 0) document.getElementById('hint').classList.add('off');
+    enter(slides[i]); try { history.replaceState(null, '', '#' + (i + 1)); } catch (e) {}
+  }
+  addEventListener('keydown', function (e) {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].indexOf(e.key) > -1) { e.preventDefault(); show(i + 1); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].indexOf(e.key) > -1) { e.preventDefault(); show(i - 1); }
+    else if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
+    else if (e.key === 'n' || e.key === 'N') { notes.classList.toggle('on'); }
+    else if (/^[1-9]$/.test(e.key)) { show(+e.key - 1); }
+    else if (e.key === 'Home') show(0); else if (e.key === 'End') show(slides.length - 1);
+  });
+  addEventListener('click', function (e) { if (e.target.closest('a')) return; show(e.clientX < innerWidth * 0.25 ? i - 1 : i + 1); });
+  addEventListener('resize', fit); fit();
+  show(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+})();
+</script>
+</body>
+</html>
