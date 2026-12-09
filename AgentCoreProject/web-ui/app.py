@@ -969,12 +969,36 @@ div[data-testid="stLayoutWrapper"]:has(> .st-key-hcjourney) { height: calc(100vh
 .hc-t-row { border-bottom: 1px solid rgba(255,255,255,.06); padding: 5px 0; } .hc-t-hl { background: rgba(124,224,198,.07); }
 .hc-t-seq, .hc-t-dim { color: #86A6A1; } .hc-tag { border-radius: 4px; font-size: .6rem; padding: 1px 5px; letter-spacing: .03em; }
 
+/* Landing */
+.hc-land { position: relative; text-align: center; padding: 30px 24px 24px; margin: 10px 0 16px; border-radius: 20px; overflow: hidden;
+  border: 1px solid var(--line); box-shadow: var(--sh-2); animation: hc-rise .6s var(--ease) both;
+  background: radial-gradient(1100px 360px at 50% -12%, rgba(18,137,123,.24), transparent 62%),
+              radial-gradient(520px 260px at 88% 12%, rgba(75,59,179,.10), transparent 62%),
+              radial-gradient(520px 260px at 12% 12%, rgba(255,194,51,.12), transparent 62%), linear-gradient(180deg, #FFFFFF, #F3F8F7); }
+.hc-eyebrow { display: inline-block; font-size: .72rem; font-weight: 650; color: var(--brand-strong); background: rgba(255,255,255,.8);
+  border: 1px solid #CFE3DF; padding: 4px 12px; border-radius: 999px; }
+.hc-h1 { font-size: clamp(2rem, 3.6vw, 2.9rem); line-height: 1.12; font-weight: 750; color: var(--ink); margin: 14px auto 10px; max-width: 800px; }
+.hc-land[dir="ltr"] .hc-h1 { letter-spacing: -.03em; }
+.hc-h1 em { font-style: normal; background: linear-gradient(90deg, #0B6E63, #14A896); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hc-land p { font-size: 1.02rem; color: var(--ink-2); max-width: 640px; margin: 0 auto; line-height: 1.6; }
+.hc-land .hc-steps { margin: 16px 0 0; } .hc-land .hc-step { background: rgba(255,255,255,.8); border: 1px solid #CFE3DF; }
+.hc-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; max-width: 780px; margin: 18px auto 0; }
+.hc-stat { background: rgba(255,255,255,.78); border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px; backdrop-filter: blur(6px);
+  transition: transform .18s var(--ease), box-shadow .18s var(--ease); }
+.hc-stat:hover { transform: translateY(-2px); box-shadow: var(--sh-2); }
+.hc-stat b { display: block; font-size: 1.45rem; font-weight: 750; color: var(--ink); line-height: 1.2; }
+.hc-stat span { font-size: .72rem; color: var(--ink-3); font-weight: 600; }
+.hc-av { width: 34px; height: 34px; border-radius: 50%; margin: 0 auto 6px; display: grid; place-items: center; font-weight: 700; font-size: .9rem;
+  color: #FFFFFF; background: linear-gradient(145deg, #12897B, #0B6E63); box-shadow: 0 4px 10px -4px rgba(11,110,99,.6); }
+.hc-built { text-align: center; color: var(--ink-3); font-size: .72rem; margin: 0 0 12px; } .hc-built b { color: var(--ink-2); font-weight: 600; }
+@media (max-width: 900px) { .hc-stats { grid-template-columns: 1fr 1fr; } }
+
 /* Sign-in */
 .hc-hero { margin: 34px auto 6px; animation: hc-rise .5s var(--ease) both; }
 .hc-hero h2 { font-size: 1.85rem; font-weight: 700; letter-spacing: -.025em; color: var(--ink); }
 .hc-hero p { font-size: 1rem; color: var(--ink-2); line-height: 1.55; max-width: 620px; margin: 0 auto; }
 .hc-steps { gap: 6px; margin: 18px 0 22px; } .hc-step { border: 0; background: var(--brand-soft); color: var(--brand-strong); font-size: .78rem; font-weight: 600; padding: 4px 12px; }
-.hc-persona { border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--sh-2); padding: 14px 16px; height: 104px; text-align: center;
+.hc-persona { border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--sh-2); padding: 12px 16px; height: 128px; text-align: center;
   display: flex; flex-direction: column; justify-content: center;
   animation: hc-rise .55s var(--ease) both; animation-delay: .08s; }
 .hc-cap { text-align: center; color: var(--ink-3); font-size: .78rem; margin: 6px 0 14px; }
@@ -1279,6 +1303,17 @@ HERO = {
 }
 
 
+LANDING = {
+    "en": {"eyebrow": "AWS Agentic AI Hackathon · Team 15", "h1_a": "The right doctor,", "h1_em": "safely", "h1_b": ", in your language.",
+           "stats": [("7", "agent tools"), ("4", "safety layers"), ("21 / 21", "unsafe requests refused"), ("2", "languages: Arabic and English")],
+           "built": "Built on"},
+    "ar": {"eyebrow": "هاكاثون AWS للذكاء الاصطناعي الوكيل · الفريق 15", "h1_a": "الطبيب المناسب،", "h1_em": "بأمان", "h1_b": "، وبلغتك.",
+           "stats": [("7", "أدوات يستخدمها المساعد"), ("4", "طبقات أمان"), ("21 / 21", "طلبات غير آمنة تم رفضها"), ("2", "لغتان: العربية والإنجليزية")],
+           "built": "مبني على"},
+}
+BUILT_ON = "Amazon Bedrock AgentCore · Strands Agents · Claude Sonnet 5.5 · Claude Haiku 5.5 · Bedrock Guardrails · Bedrock Knowledge Bases"
+
+
 def demo_users() -> dict:
     """Presenter laptop only: demo_users.local.json (git-ignored) -> {patient_id: email}. Sign-in still goes through Cognito."""
     path = os.path.join(APP_DIR, "demo_users.local.json")
@@ -1296,9 +1331,12 @@ def sign_in_form(config: dict, lang: str) -> None:
     hero = HERO["ar" if lang == "ar" else "en"]
     direction = "rtl" if lang == "ar" else "ltr"
     steps = "".join(f'<span class="hc-step">{esc(x)}</span>' for x in hero["steps"])
+    land = LANDING["ar" if lang == "ar" else "en"]
+    stats = "".join(f'<div class="hc-stat"><b>{esc(v)}</b><span>{esc(label)}</span></div>' for v, label in land["stats"])
     st.markdown(
-        f'<div class="hc-hero" dir="{direction}"><h2>{esc(hero["title"])}</h2><p>{esc(hero["sub"])}</p>'
-        f'<div class="hc-steps">{steps}</div></div>',
+        f'<div class="hc-land" dir="{direction}"><span class="hc-eyebrow">{esc(land["eyebrow"])}</span>'
+        f'<div class="hc-h1">{esc(land["h1_a"])} <em>{esc(land["h1_em"])}</em>{esc(land["h1_b"])}</div>'
+        f'<p>{esc(hero["sub"])}</p><div class="hc-steps">{steps}</div><div class="hc-stats">{stats}</div></div>',
         unsafe_allow_html=True,
     )
     demo = demo_users()
@@ -1310,14 +1348,19 @@ def sign_in_form(config: dict, lang: str) -> None:
                 continue
             shown, first = (name_ar, name_ar.split()[0]) if lang == "ar" else (name, name.split()[0])
             col.markdown(
-                f'<div class="hc-persona" dir="{direction}"><div class="hc-persona-name">{esc(shown)}</div>'
+                f'<div class="hc-persona" dir="{direction}"><div class="hc-av">{esc(shown[:1])}</div>'
+                f'<div class="hc-persona-name">{esc(shown)}</div>'
                 f'<div class="hc-persona-meta">{esc(meta_ar if lang == "ar" else meta)}</div></div>',
                 unsafe_allow_html=True,
             )
             if col.button(hero["signin_as"].format(name=first), key=f"demo-{pid}", type="primary", width="stretch"):
                 if sign_in(config, by_pid[pid], demo["_password"]):
                     st.rerun()
-        st.markdown(f'<p class="hc-cap" dir="{direction}">{esc(hero["caption"])}</p>', unsafe_allow_html=True)
+        st.markdown(
+            f'<p class="hc-cap" dir="{direction}">{esc(hero["caption"])}</p>'
+            f'<p class="hc-built" dir="ltr">{esc(LANDING["ar" if lang == "ar" else "en"]["built"])} <b>{esc(BUILT_ON)}</b></p>',
+            unsafe_allow_html=True,
+        )
         with st.expander(tr("signin", lang) + " · " + hero["email"]):
             _manual_sign_in(config, lang)
         return
