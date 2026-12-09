@@ -876,6 +876,10 @@ def verified_identity(config: dict, access_token: str):
     attributes = {a["Name"]: a["Value"] for a in user.get("UserAttributes", [])}
     if not attributes.get("sub"):
         return None
+    # A signed-in user can change their own email attribute; Cognito then marks it unverified.
+    # Only a verified email maps to a patient, so nobody can take over another patient's record.
+    if attributes.get("email_verified") != "true":
+        return None
     return {"sub": attributes["sub"], "email": (attributes.get("email") or "").strip().lower()}
 
 
