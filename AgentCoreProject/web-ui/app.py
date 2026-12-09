@@ -508,6 +508,9 @@ def card_impact(d: dict, lang: str) -> str:
     body += "</div>"
     if flag_items:
         body += list_html(flag_items, lang, free_text=True)
+    if st.session_state.get("patient_id") not in (None, "PAT-01") and d.get("today_line"):
+        d = dict(d, today_line="اليوم: عليك أن تخمّن درجة الاستعجال وتبحث بنفسك عن طبيب يغطيه تأمينك." if lang == "ar"
+                 else "Today: you guess how urgent it is and search for a covered doctor yourself.")
     if d.get("today_line") or d.get("with_line"):
         body += (
             '<div class="hc-compare">'
@@ -815,6 +818,8 @@ DESIGN_CSS = r"""
   box-shadow: var(--sh-1); transition: border-color .16s var(--ease), box-shadow .16s var(--ease); }
 [data-testid="stChatInput"]:focus-within { border-color: var(--brand) !important; box-shadow: 0 0 0 3px rgba(11,110,99,.16); }
 [data-testid="stChatInput"] textarea { background: transparent !important; font-size: .95rem; }
+[data-testid="stChatInput"] textarea:focus-visible, [data-testid="stChatInput"] textarea:focus { outline: none !important; box-shadow: none !important; }
+[data-testid="stChatInput"] > div, [data-testid="stChatInput"] div[data-baseweb] { border-color: transparent !important; box-shadow: none !important; background: transparent !important; }
 :focus-visible, button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--brand) !important; outline-offset: 2px !important; }
 section[data-testid="stSidebar"] :focus-visible { outline-color: #7CE0C6 !important; }
@@ -899,6 +904,33 @@ details.hc-fold > summary:hover { background: #D9ECE8; }
 .hc-fold-tick { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--brand); color: #FFFFFF; font-size: .66rem; }
 .hc-card, .hc-hint { margin-inline-start: 38px; }
 details.hc-fold .hc-card { margin-inline-start: 0; }
+
+/* Chat-first: the companion writes plain text; boxes are kept for choices, bookings and emergencies */
+.hc-row-bot { align-items: flex-start; }
+.hc-row-bot::before { width: 28px; height: 28px; margin-top: 3px; font-size: .74rem; }
+.hc-bot, .hc-bot.hc-typing { background: transparent; border: 0; box-shadow: none; border-radius: 0; padding: 3px 0; max-width: 100%; }
+.hc-bot .hc-who, .hc-user .hc-who { display: none; }
+.hc-bot .hc-text { font-size: 1.03rem; line-height: 1.7; color: var(--ink); }
+.hc-user { background: #E9F0EE; color: var(--ink); box-shadow: none; border-radius: 20px; padding: 9px 16px; max-width: 72%; }
+.hc-card { background: transparent; border: 0; border-inline-start: 2px solid var(--line); border-radius: 0; box-shadow: none;
+  padding: 2px 14px; margin-block: 10px; }
+.hc-card h3 { font-size: .8rem; font-weight: 650; color: var(--ink-3); }
+.hc-level { font-size: 1.05rem; padding: 3px 12px; } .hc-window { font-size: 1rem; }
+.hc-border-EMERGENCY, .hc-border-URGENT, .hc-border-ROUTINE, .hc-refusal { border: 0; border-inline-start: 3px solid var(--line); background: transparent; }
+.hc-border-EMERGENCY { border-inline-start-color: var(--danger); } .hc-border-URGENT { border-inline-start-color: #E09A00; }
+.hc-border-ROUTINE { border-inline-start-color: #1B5E20; } .hc-refusal { border-inline-start-color: var(--violet); }
+.hc-refusal h3 { color: var(--violet); font-size: .95rem; } .hc-refusal-body { font-size: 1.02rem; font-weight: 400; line-height: 1.65; }
+.hc-options-head { border-inline-start: 0; padding-inline: 0; margin-bottom: 0; }
+.hc-card.hc-option, .hc-card.hc-booking, .hc-card.hc-reminder, .hc-card.hc-impact {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--sh-1); padding: 14px 16px; }
+.hc-card.hc-booking { border-inline-start: 3px solid var(--brand); } .hc-card.hc-reminder { border-inline-start: 3px solid var(--violet); }
+.hc-card.hc-booking h3, .hc-card.hc-impact h3, .hc-card.hc-reminder h3 { font-size: 1rem; color: var(--ink); }
+.hc-card.hc-emergency { background: var(--danger); border: 0; border-radius: var(--r-md); padding: 16px 20px; box-shadow: 0 18px 36px -18px rgba(179,38,30,.6); }
+.hc-card.hc-emergency h3 { color: #FFFFFF; font-size: 1.5rem; }
+.hc-hint { background: transparent; color: var(--ink-3); padding: 0; font-weight: 500; font-size: .86rem; }
+.hc-hint-ok { color: var(--brand-strong); }
+.hc-again { margin: 4px 0 2px; margin-inline-start: 38px; color: var(--ink-2); font-size: .92rem; font-weight: 500; }
+.st-key-hcjourney .stButton { margin-inline-start: 38px; }
 
 /* Buttons */
 .stButton button { border-radius: var(--r-sm) !important; font-weight: 600; min-height: 2.25rem;
@@ -1722,6 +1754,23 @@ def render_journey(target, events: list, lang: str, interactive: bool, ghost: st
             h = journey_html(ev, lang)
             if h:
                 st.markdown(h, unsafe_allow_html=True)
+        if interactive and opt_idx is not None and not locked and any(
+            e.get("type") == "user_message" for e in events[opt_idx + 1:]
+        ):
+            # The options card has scrolled up: bring the choice back to where the patient is reading.
+            data = (events[opt_idx].get("payload") or {}).get("data") or {}
+            st.markdown(f'<div class="hc-again" dir="{dir_of(lang)}">{esc(tr("choose", lang))}</div>', unsafe_allow_html=True)
+            done = set()
+            for n, opt in enumerate([o for o in as_list(data.get("options")) if isinstance(o, dict)], start=1):
+                oid = str(opt.get("option_id") or f"opt{n}")
+                if oid in done:
+                    continue
+                done.add(oid)
+                st.button(
+                    f'{tr("confirm", lang)}: {opt.get("doctor", "")} · {opt.get("slot_text", "")}',
+                    key=f"reconfirm-{oid}", type="primary",
+                    on_click=queue, kwargs={"action": "approve", "option_id": oid, "prompt": ""},
+                )
         if ghost:
             st.markdown(bubble("user", ghost, lang).replace("hc-bubble ", "hc-bubble hc-ghost ", 1), unsafe_allow_html=True)
         if busy and not (events and events[-1].get("_typing")):

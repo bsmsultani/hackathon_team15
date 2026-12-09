@@ -1,0 +1,13 @@
+# Web UI theme (read when Streamlit is started from the repo root)
+[theme]
+primaryColor = "#0B6E63"
+backgroundColor = "#F5F8F7"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0B1F1D"
+
+[client]
+toolbarMode = "minimal"
+
+[server]
+address = "127.0.0.1"
+headless = true
