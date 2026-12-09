@@ -883,7 +883,16 @@ div[data-testid="stHorizontalBlock"] > div:first-child { direction: rtl; text-al
 <style>
 html { font-size: 16px; }
 .stApp { background: linear-gradient(180deg, #EAF3F2 0, #F6FAF9 320px); color: #10201F; }
-header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"], #MainMenu, footer { display: none !important; }
+/* Keep Streamlit's top bar in the page (it holds the button that reopens the sidebar) but make it invisible
+   and click-through; hide only the Deploy button, the menu and the decoration line. */
+header[data-testid="stHeader"] { background: transparent !important; pointer-events: none; }
+header[data-testid="stHeader"] button, header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"],
+[data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"] { pointer-events: auto; }
+[data-testid="stAppDeployButton"], [data-testid="stMainMenu"], [data-testid="stToolbarActions"], [data-testid="stDecoration"],
+.stDeployButton, #MainMenu, footer { display: none !important; }
+[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button, [data-testid="collapsedControl"] button {
+  background: #FFFFFF !important; border: 1px solid #E2EAE8 !important; border-radius: 8px !important; box-shadow: 0 1px 2px rgba(11,31,29,.08);
+  color: #0B1F1D !important; }
 .block-container { padding-top: 0.9rem; padding-bottom: 5.5rem; max-width: 1500px; }
 section[data-testid="stSidebar"] { font-size: 0.9rem; background: #0E2E2B; }
 section[data-testid="stSidebar"] * { color: #E3F1EF; }
